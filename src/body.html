@@ -1,0 +1,124 @@
+<div id="stage">
+  <canvas id="gl"></canvas>
+  <div id="hud" hidden>
+    <div id="shock"></div><div id="flash"></div><div id="glow"></div><div id="vmarks"></div><div id="zmarks" hidden></div>
+    <div id="hurt"></div><div id="dir"></div><div id="scope" hidden></div><div id="tags"></div>
+    <div id="cross"><i></i><i></i><i></i><i></i><i></i></div><div id="hit"></div>
+    <div class="chip" id="fps"></div>
+    <div id="feed"></div>
+    <div class="chip" id="board"><b id="sr">0</b><span id="clock"></span><b id="sb">0</b></div>
+    <div class="chip" id="train" hidden><span data-t="hits"></span>: <span id="hits">0</span> &nbsp;|&nbsp; <span id="tclock"></span></div>
+    <div class="chip" id="counts" dir="rtl"></div>
+    <div id="zones" hidden></div>
+    <div id="cnote" dir="rtl"></div>
+    <div class="chip" id="capbox" dir="rtl" hidden><span id="captext"></span><i><u id="capbar"></u></i></div>
+    <div class="chip" id="hp"><i><u id="hpbar"></u></i><b id="hpv">100</b></div>
+    <div class="chip" id="ammo"><span id="wname"></span><br><b id="count" dir="ltr"></b></div>
+    <div id="dead" hidden></div>
+    <div id="joy"><div id="knob"></div></div>
+    <button class="btn" id="fire" data-t="fire"></button>
+    <button class="btn" id="jump" data-t="jump"></button>
+    <button class="btn" id="run" data-t="run"></button>
+    <button class="btn" id="aim" data-t="aim"></button>
+    <button class="btn" id="reload" data-t="reload"></button>
+    <button class="btn" id="swap" data-t="swap"></button>
+    <button class="btn" id="use" data-t="use" hidden></button>
+    <button class="btn" id="heal"></button>
+    <button class="btn" id="board_v" data-t="board_v" hidden></button>
+    <button class="btn" id="vexit" data-t="vexit" hidden></button>
+    <button class="btn" id="vfire" data-t="vfire" hidden></button>
+    <button class="btn" id="vrocket" data-t="vrocket" hidden></button>
+    <button class="btn" id="vboost" data-t="vboost" hidden></button>
+    <button class="btn" id="mark" data-t="mark" hidden></button>
+    <button class="btn" id="crouch" data-t="crouch"></button>
+    <button class="btn" id="prone" data-t="prone"></button>
+    <div id="padtag" dir="rtl" hidden></div>
+    <div id="vmenu" dir="rtl" hidden><b data-t="padTitle"></b><div><button class="opt" id="v_tank"></button><button class="opt" id="v_jet"></button></div><small id="vmsg"></small><button class="opt" id="v_close" data-t="close"></button></div>
+    <button class="btn" id="pause">❚❚</button>
+  </div>
+
+  <div class="screen show" id="loading">
+    <div class="logo"><span>MS WAR</span></div>
+    <div class="bar"><u id="lbar"></u></div>
+    <div><span data-t="loading"></span> <span id="lpct">0%</span></div>
+    <div id="lenter" data-t="tap" hidden></div>
+  </div>
+
+  <div class="screen" id="menu">
+    <div id="prof"><input type="text" id="pname" maxlength="14" aria-label="name"><div><b id="plevel"></b><div class="bar"><u id="pbar"></u></div><span id="pxp"></span></div></div>
+    <div class="logo"><span>MS WAR</span></div>
+    <div id="nav">
+      <button class="big main" id="bQuick" data-t="quick"></button>
+      <button class="big" id="bOnline" data-t="online"></button>
+      <button class="big" id="bConq" data-t="conquest"></button>
+      <button class="big" id="bTrain" data-t="training"></button>
+      <button class="big" id="bLoad" data-t="loadout"></button>
+      <button class="big" id="bSet" data-t="settings"></button>
+    </div>
+  </div>
+
+  <div class="screen" id="team"><div class="sheet">
+    <button class="opt backb" id="tBack" data-t="back"></button>
+    <h2 data-t="teamTitle"></h2>
+    <div class="cards">
+      <button class="card" id="t_red" style="border-color:var(--red)"><b style="color:var(--red)">◆</b><span data-t="red"></span></button>
+      <button class="card" id="t_auto" style="border-color:var(--amber)"><b style="color:var(--amber)">⇄</b><span data-t="auto"></span></button>
+      <button class="card" id="t_blue" style="border-color:var(--blue)"><b style="color:var(--blue)">═</b><span data-t="blue"></span></button>
+    </div>
+    <div id="tmode"></div>
+    <div id="tcfg"></div>
+  </div></div>
+
+  <div class="screen" id="loadout">
+    <div id="pview"><div id="phint" data-t="rotate"></div><div id="zoomb"><button class="opt" id="zin">+</button><button class="opt" id="zout">−</button></div><div id="wstats"></div></div>
+    <div id="lside">
+      <button class="opt" id="lBack" data-t="back"></button>
+      <div id="slots"></div><div id="wlist"></div>
+      <h3 data-t="skin"></h3><div id="skins"></div>
+      <h3 data-t="fx"></h3><div id="fxs"></div>
+    </div>
+  </div>
+
+  <div class="screen" id="settings"><div class="sheet">
+    <button class="opt backb" id="sBack" data-t="back"></button>
+    <input type="file" id="clipFile" accept="audio/*" hidden>
+    <h2 data-t="settings"></h2><div id="sbody"></div>
+  </div></div>
+
+  <div class="screen" id="online"><div class="sheet">
+    <button class="opt backb" id="oBack" data-t="back"></button>
+    <h2 data-t="online"></h2>
+    <p><button class="big main" id="oCreate" data-t="create"></button></p>
+    <div class="row"><span data-t="code"></span><div><input type="text" id="ocode" maxlength="4" autocomplete="off" autocapitalize="characters" dir="ltr"><button class="opt" id="oJoin" data-t="join"></button></div></div>
+    <div id="nstatus" role="status"></div>
+    <div class="row"><span data-t="server"></span><input type="text" id="srv" autocomplete="off" dir="ltr"></div>
+  </div></div>
+
+  <div class="screen" id="lobby"><div class="sheet">
+    <button class="opt backb" id="lLeave" data-t="leave"></button>
+    <div data-t="code"></div><div id="lcode" dir="ltr"></div>
+    <div class="cards">
+      <div class="card" style="border-color:var(--red)"><button class="opt" id="j_red" data-t="red"></button><div id="l_red"></div></div>
+      <div class="card" style="border-color:var(--blue)"><button class="opt" id="j_blue" data-t="blue"></button><div id="l_blue"></div></div>
+    </div>
+    <p><button class="big main" id="lstart" data-t="start"></button><span id="lwait" data-t="waitHost"></span></p>
+  </div></div>
+
+  <div class="screen" id="pauseM"><div class="sheet">
+    <h2 data-t="paused"></h2>
+    <p><button class="big main" id="pResume" data-t="resume"></button></p>
+    <p><button class="opt" id="pRestart" data-t="restart"></button> <button class="opt" id="pSet" data-t="settings"></button> <button class="opt" id="pExit" data-t="exit"></button></p>
+  </div></div>
+
+  <div class="screen" id="results"><div class="sheet">
+    <h2 id="rtitle"></h2><div id="rscore"></div><table id="rtable"></table>
+    <button class="opt" id="rAgain" data-t="again"></button> <button class="opt" id="rMenu" data-t="exit"></button>
+  </div></div>
+
+  <div class="screen" id="editor"><div id="edpanel">
+    <div data-t="editHint"></div>
+    <label><span data-t="btnScale"></span><input type="range" id="edS" min="0.6" max="1.7" step="0.05"></label>
+    <label><span data-t="btnAlpha"></span><input type="range" id="edA" min="0.2" max="1" step="0.05"></label>
+    <button class="opt" id="edMode"></button> <button class="opt" id="edReset" data-t="reset"></button> <button class="opt" id="edDone" data-t="done"></button>
+  </div></div>
+</div>

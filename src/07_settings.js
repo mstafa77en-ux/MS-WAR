@@ -1,0 +1,48 @@
+/* ===================== الإعدادات والملف الشخصي (تُحفظ محلياً) واللغة ===================== */
+const Store={ get(k){ try{ return JSON.parse(localStorage.getItem('mswar_'+k)); }catch(_){ return null; } }, set(k,v){ try{ localStorage.setItem('mswar_'+k,JSON.stringify(v)); }catch(_){} } };
+const DEFAULTS={ master:0.8, music:0.5, sfx:0.9, mute:{}, sensX:1, sensY:1, vibrate:true, quality:'low', models:'low', server:'', shock:true, shadows:true, echo:true, vol:{}, ver:3, fps:60, btnScale:1, btnAlpha:0.85, lang:'ar', effects:'full', layout:{} };
+const Settings={
+  d:null,
+  load(){ const old=Store.get('settings')||{}; this.d=Object.assign(JSON.parse(JSON.stringify(DEFAULTS)),old);
+    /* الإصدار الأثقل رسومياً يبدأ على المنخفضة حتى للإعدادات المحفوظة سابقاً */
+    if(old.ver!==3){ this.d.quality='low'; this.d.ver=3; } },
+  save(){ Store.set('settings',this.d); },
+  reset(){ this.d=JSON.parse(JSON.stringify(DEFAULTS)); this.save(); }
+};
+const Profile={
+  d:null,
+  load(){ this.d=Object.assign({name:'لاعب',xp:0,loadout:['ak','shotgun','rpg'],skin:'steel',fx:'std',wins:0,kills:0,size:4,limit:25,minutes:5,map:'city',csize:6,target:300},Store.get('profile')||{});
+    this.d.loadout=this.d.loadout.filter(id=>WEAPONS[id]); if(this.d.loadout.length!==3) this.d.loadout=DEFAULT_LOADOUT.slice(); if(this.d.arsenal!==2){ this.d.arsenal=2; this.d.skin='steel'; } },
+  save(){ Store.set('profile',this.d); },
+  get level(){ return 1+Math.floor(this.d.xp/500); },
+  addXP(n){ this.d.xp+=n; this.save(); }
+};
+const STR={
+  quick:['لعب سريع','Quick play'], training:['تدريب','Training'], loadout:['التجهيزات','Loadout'], settings:['الإعدادات','Settings'],
+  teamTitle:['اختر فريقك','Choose your team'], red:['الفريق الأحمر','Red team'], blue:['الفريق الأزرق','Blue team'], auto:['تلقائي','Auto'],
+  tdm:['مواجهة الفرق ضد بوتات (بدون إنترنت)','Team deathmatch vs bots (offline)'], size:['لاعبو كل فريق','Players per team'], limit:['هدف النقاط','Score limit'], minutes:['الدقائق','Minutes'],
+  back:['رجوع','Back'], level:['المستوى','Level'], name:['اسم اللاعب','Player name'],
+  fire:['إطلاق','Fire'], jump:['قفز','Jump'], run:['ركض','Run'], reload:['تعبئة','Reload'], swap:['تبديل','Swap'], aim:['منظار','Aim'], use:['تفاعل','Use'],
+  reloading:['تعبئة…','Reloading…'], paused:['إيقاف مؤقت','Paused'], resume:['متابعة','Resume'], exit:['خروج للقائمة','Main menu'], restart:['إعادة التحدي','Restart'],
+  hits:['الإصابات','Hits'], acc:['الدقة','Accuracy'], time:['الوقت','Time'], best:['أفضل نتيجة','Best'], trainEnd:['انتهى التحدي','Challenge over'],
+  respawn:['تعود خلال','Respawn in'], killedBy:['أقصاك','Eliminated by'], win:['انتصار','Victory'], lose:['خسارة','Defeat'], draw:['تعادل','Draw'],
+  player:['اللاعب','Player'], kills:['إقصاءات','Kills'], deaths:['مرات الإقصاء','Deaths'], points:['النقاط','Points'], again:['مباراة جديدة','Play again'],
+  master:['الصوت العام','Master volume'], music:['الموسيقى','Music'], sfx:['المؤثرات','Effects volume'], sensX:['الحساسية الأفقية','Horizontal sensitivity'], sensY:['الحساسية العمودية','Vertical sensitivity'],
+  vibrate:['الاهتزاز','Vibration'], quality:['جودة الرسومات','Graphics'], low:['منخفضة','Low'], medium:['متوسطة','Medium'], high:['عالية','High'], fps:['حد الإطارات','Frame cap'],
+  btnScale:['حجم الأزرار','Button size'], btnAlpha:['شفافية الأزرار','Button opacity'], lang:['اللغة','Language'], effects:['المؤثرات البصرية','Visual effects'], full:['كاملة','Full'], lite:['مخففة','Reduced'],
+  models:['جودة المجسمات','Model detail'], shadows:['الظلال','Shadows'], echo:['صدى الصوت','Echo'], fxOff:['متوقفة','Off'], volumes:['مستوى كل مجموعة صوت','Volume per sound group'], g_vehicle:['الدبابات','Tanks'], g_air:['الطائرات','Jets'], g_city:['المدينة','City'],
+  on:['يعمل','On'], off:['متوقف','Off'], muteT:['مجموعات الصوت','Sound groups'], g_music:['الموسيقى','Music'], g_ui:['القوائم','Menus'], g_move:['الخطوات والقفز','Movement'], g_weapon:['المعدات','Weapons'], g_hit:['الإصابات','Hits'], g_result:['الفوز والخسارة','Results'], g_tracks:['الجنازير','Tracks'], g_explosion:['الانفجارات','Explosions'],
+  heal:['علاج','Heal'], board_v:['اركب','Board'], vexit:['انزل','Exit'], vrocket:['صاروخ','Rocket'], vfire:['إطلاق','Fire'], vboost:['اندفاع','Boost'],
+  myk:['قتلاي','My kills'], myv:['مركبات دمرتها','Vehicles destroyed'],
+  online:['أونلاين','Online'], create:['إنشاء غرفة','Create room'], join:['انضمام','Join'], code:['رمز الغرفة','Room code'], server:['عنوان السيرفر','Server address'], start:['ابدأ المباراة','Start match'], leave:['مغادرة','Leave'], waitHost:['بانتظار صاحب الغرفة حتى يبدأ','Waiting for the host to start'], connecting:['جارٍ الاتصال… أول اتصال قد يأخذ دقيقة','Connecting… the first time can take a minute'], netLost:['انقطع الاتصال بالسيرفر','Lost connection to the server'], netFail:['تعذّر الاتصال بالسيرفر','Could not reach the server'], noServer:['اكتب عنوان السيرفر أولاً','Enter the server address first'], badCode:['ماكو غرفة بهذا الرمز','No room with that code'], full_room:['الغرفة ممتلئة','Room is full'],
+  clips:['مقاطع أصوات الأسلحة','Weapon sound clips'], missing:['مقطع ناقص (صوت مؤقت)','Clip missing (temporary sound)'], pick:['اختر ملف','Choose file'], remove:['حذف','Remove'], badClip:['تعذّر قراءة الملف الصوتي','Could not read that audio file'],
+  editHud:['ترتيب الأزرار','Edit controls'], reset:['استعادة الافتراضي','Restore defaults'], done:['حفظ','Save'], editHint:['اسحب أي زر. اضغط عليه لتغيير حجمه وشفافيته.','Drag any button. Tap it to resize or fade it.'],
+  slot:['الخانة','Slot'], skin:['المظهر','Finish'], fx:['لون المؤثرات','Effect color'], locked:['يفتح في المستوى','Unlocks at level'], rotate:['اسحب لتدوير المجسم','Drag to rotate'],
+  energy:['طاقة','Energy'], plasma:['بلازما','Plasma'], launch:['قاذفات','Launchers'], dmg:['الضرر','Damage'], rate:['السرعة','Rate'], mag:['المخزن','Magazine'],
+  steel:['فولاذي','Steel'], desert:['صحراوي','Desert'], crimson:['قرمزي','Crimson'], arctic:['قطبي','Arctic'], gold:['ذهبي','Gold'], std:['أصلي','Standard'], violet:['بنفسجي','Violet'], lime:['ليموني','Lime'],
+  loading:['جارٍ التحميل','Loading'], conquest:['احتلال المناطق','Conquest'], conqT:['خمس مناطق A–E في الصحراء ضد بوتات (بدون إنترنت)','Five zones A–E in the desert vs bots (offline)'], target:['نقاط الفوز','Winning score'], csize:['لاعبو كل فريق','Players per team'], map:['الخريطة','Map'], city:['المدينة','City'], desert:['الصحراء','Desert'],
+  zone:['المنطقة','Zone'], capturing:['جارٍ الاستحواذ','Capturing'], neutralizing:['إسقاط علم الخصم','Neutralizing'], clearing:['مسح تقدم الخصم','Reverting enemy progress'], contested:['متنازع عليها','Contested'], held:['تحت سيطرتكم','Held by your team'], neutralized:['صارت محايدة','now neutral'],
+  crouch:['قرفصاء','Crouch'], prone:['انبطاح','Prone'], padTitle:['اختر مركبة','Choose a vehicle'], padTag:['مربع المركبات','Vehicle pad'], padNone:['خلصت هذا النوع','None of this type left'], padBusy:['المربع مشغول، أبعد المركبة اللي عليه','The pad is occupied'], close:['إغلاق','Close'],
+  shock:['تشوش الشاشة عند الانفجار','Blast screen distortion'], mark:['تحديد','Mark'], tank:['دبابة','Tank'], jet:['طائرة','Jet'], preview:['الأونلاين لا يعمل داخل صفحة المعاينة. افتح رابط السيرفر الخاص بك.','Online does not work in this preview. Open your own server link.'], sounds:['الأصوات','Sounds'], walkBtns:['أزرار المشي','Walking buttons'], vehBtns:['أزرار المركبة','Vehicle buttons'], tap:['اضغط للدخول','Tap to enter']
+};
+const t=k=>(STR[k]||[k,k])[Settings.d.lang==='en'?1:0];
