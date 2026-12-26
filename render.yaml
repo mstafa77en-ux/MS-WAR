@@ -1,9 +1,0 @@
-services:
-  - type: web
-    name: ms-war
-    runtime: node
-    plan: free
-    rootDir: server
-    buildCommand: echo ok
-    startCommand: node server.js
-    healthCheckPath: /health
