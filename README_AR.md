@@ -5,8 +5,13 @@
 2. تبويب Actions يبني التطبيق وحده خلال دقائق.
 3. تبويب Releases: نزّل MS_WAR.apk وثبّته (اسمح بالتثبيت من المتصفح).
 
-## نشر السيرفر من نفس المستودع
-في Render اختَر New ثم Blueprint ثم المستودع، واضغط Apply. ملف render.yaml يضبط كل شيء.
+## نشر السيرفر على Cloudflare (مجاني وبدون بطاقة)
+1. سجّل في https://dash.cloudflare.com/sign-up
+2. Workers & Pages ثم Create application ثم GitHub.
+3. اختَر المستودع MS-WAR، واترك الاسم ms-war، واضغط Save and Deploy.
+4. انسخ الرابط المنتهي بـ workers.dev واكتبه في خانة السيرفر داخل اللعبة.
+
+بعد تعديل server/server.js شغّل: python3 tools/make_worker.py
 
 ## تجربة طور الاحتلال (بدون سيرفر)
 افتح ملف index.html من الهاتف، اختَر "احتلال المناطق"، ثم فريقك وابدأ. قف داخل دائرة العلم حتى تحتلها.
