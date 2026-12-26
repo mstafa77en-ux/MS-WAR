@@ -1,8 +1,8 @@
 /* ===================== حلقة اللعبة والرسم ===================== */
 const Game={
   state:'loading', scale:1, last:0, frames:0, ft:0, time:0, fov:1.25,
-  quality(){ return {low:{max:0.85,fog:0.0068,detail:30,refl:0,clouds:0},medium:{max:1.2,fog:0.0062,detail:60,refl:1,clouds:1},high:{max:1.7,fog:0.0056,detail:120,refl:1,clouds:1}}[Settings.d.quality]; },
-  applyQuality(){ this.scale=Math.min(window.devicePixelRatio||1,this.quality().max); this.resize(); },
+  quality(){ return {low:{q:0,max:0.85,fog:0.0068,detail:30,refl:0,clouds:0,smap:0,aniso:1},medium:{q:1,max:1.2,fog:0.0062,detail:60,refl:1,clouds:1,smap:1024,aniso:4},high:{q:2,max:1.7,fog:0.0056,detail:120,refl:1,clouds:1,smap:2048,aniso:8}}[Settings.d.quality]; },
+  applyQuality(){ useQuality(this.quality().q); Textures.sharpen(this.quality().aniso); this.scale=Math.min(window.devicePixelRatio||1,this.quality().max); this.resize(); },
   resize(){
     const W=window.innerWidth, H=window.innerHeight; rotated=H>W;
     VW=rotated?H:W; VH=rotated?W:H;
@@ -23,6 +23,9 @@ const Game={
     gl.clearColor(0.07,0.1,0.17,1); gl.viewport(0,0,canvas.width,canvas.height); gl.clear(gl.DEPTH_BUFFER_BIT|gl.STENCIL_BUFFER_BIT|gl.COLOR_BUFFER_BIT);
     if(this.state==='loadout'||(this.state==='menu'&&UI.screen==='loadout')) return this.renderPreview(aspect);
     const cam=this.camera(), sun=World.sun, fog=World.fog;
+    useQuality(q.q);
+    const sm=q.smap&&Settings.d.shadows&&HIGHP?SunMap.get(q.smap):null;
+    gl.viewport(0,0,canvas.width,canvas.height);
     Stats.draws=0; Stats.tris=0;
     this.fov=approach(this.fov,cam.fov,14,dt||0.016);
     const vfov=aspect>1.2?this.fov*0.96:this.fov*1.15;
@@ -39,6 +42,8 @@ const Game={
     gl.uniformMatrix4fv(U.uVP,false,vp);
     gl.uniform3f(U.uEye,cam.x,cam.y,cam.z); gl.uniform3fv(U.uSun,sun); gl.uniform3fv(U.uFog,fog); gl.uniform1f(U.uFogD,q.fog);
     gl.uniform1f(U.uRefl,q.refl||Settings.d.models!=='low'?1:0); gl.uniform1f(U.uShadow,Settings.d.shadows?0.78:0); gl.uniform1f(U.uHalf,World.HALF);
+    gl.uniform1f(U.uSmapOn,sm&&sm.ok?1:0);
+    if(sm&&sm.ok){ gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D,sm.tex); gl.activeTexture(gl.TEXTURE0); gl.uniformMatrix4fv(U.uL,false,sm.m); gl.uniform1f(U.uTexel,1/sm.size); }
     World.render(vp,cam,Settings.d.models==='high'?Math.max(q.detail,60):q.detail);
     Vehicles.render(cam);
     if(Match.mode!=='demo') Pad.render();
@@ -58,9 +63,9 @@ const Game={
   },
   renderPreview(aspect){
     const P=UI.preview, w=WEAPONS[P.id];
-    gl.useProgram(prog); for(const a of Object.values(A)) gl.enableVertexAttribArray(a); gl.enable(gl.DEPTH_TEST);
+    useQuality(this.quality().q); for(const a of Object.values(A)) gl.enableVertexAttribArray(a); gl.enable(gl.DEPTH_TEST);
     gl.uniformMatrix4fv(U.uVP,false,M.persp(0.85,aspect,0.05,20));
-    gl.uniform3f(U.uEye,0,0,0); gl.uniform1f(U.uFogD,0); gl.uniform3f(U.uSun,0.4,0.7,0.6); gl.uniform1f(U.uRefl,1); gl.uniform1f(U.uShadow,0);
+    gl.uniform3f(U.uEye,0,0,0); gl.uniform1f(U.uFogD,0); gl.uniform3f(U.uSun,0.4,0.7,0.6); gl.uniform1f(U.uRefl,1); gl.uniform1f(U.uShadow,0); gl.uniform1f(U.uSmapOn,0);
     const center=w.kind==='grenade'?0:(-w.muzzle-0.25)/2;
     /* نزيح المجسم لمنتصف المساحة الظاهرة يسار قائمة الاختيار */
     const shift=-Math.tan(0.425)*aspect*Math.min(0.44,340/VW)*P.dist*(w.kind==='grenade'?0.45:1);
@@ -108,7 +113,7 @@ const Game={
     canvas.addEventListener('webglcontextrestored',()=>location.reload());
     requestAnimationFrame(n=>{ this.last=n; this.loop(n); });
     $('lenter').hidden=false;
-    $('loading').addEventListener('click',()=>{ Sound.init(); Sound.play('uiGo'); UI.menu(); UI.fullscreen(); },{once:true});
+    $('loading').addEventListener('click',()=>{ Sound.init(); Sound.play('uiGo'); UI.menu(); UI.fullscreen(); if(Account.d) Net.connect(); else UI.showAccount(); },{once:true});
   }
 };
 Game.boot();

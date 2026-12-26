@@ -1,4 +1,4 @@
-# MS WAR — الإصدار 0.6
+# MS WAR — الإصدار 0.7
 
 ## الحصول على APK (من GitHub)
 1. ارفع محتويات المشروع (ومن ضمنها المجلد المخفي .github) إلى مستودع GitHub.
@@ -9,7 +9,7 @@
 1. سجّل في https://dash.cloudflare.com/sign-up
 2. Workers & Pages ثم Create application ثم GitHub.
 3. اختَر المستودع MS-WAR، واترك الاسم ms-war، واضغط Save and Deploy.
-4. انسخ الرابط المنتهي بـ workers.dev واكتبه في خانة السيرفر داخل اللعبة.
+4. ضع الرابط المنتهي بـ workers.dev في SERVER داخل src/13b_net.js (اللعبة تتصل به تلقائياً).
 
 بعد تعديل server/server.js شغّل: python3 tools/make_worker.py
 

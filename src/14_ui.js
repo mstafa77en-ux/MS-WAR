@@ -61,9 +61,23 @@ const UI={
     for(const el of document.querySelectorAll('.screen')) el.classList.toggle('show',el.id===name);
   },
   translate(){ document.documentElement.lang=Settings.d.lang; for(const el of document.querySelectorAll('.screen,.btn,.chip,#train')) el.dir=Settings.d.lang==='en'?'ltr':'rtl';
-    for(const el of document.querySelectorAll('[data-t]')) el.textContent=t(el.dataset.t); },
-  profile(){ const xp=Profile.d.xp%500; $('plevel').textContent=t('level')+' '+Profile.level; $('pxp').textContent=xp+' / 500 XP'; $('pbar').style.width=(xp/5)+'%'; $('pname').value=Profile.d.name; },
-  menu(){ Net.close(); Sound.matchAudio(true); Game.state='menu'; hud.hidden=true; Pad.close(); Input.resetToggles(); HudEdit.close(); Match.demo(); this.profile(); this.show('menu'); },
+    for(const el of document.querySelectorAll('[data-t]')) el.textContent=t(el.dataset.t);
+    for(const el of document.querySelectorAll('[data-ph]')) el.placeholder=t(el.dataset.ph); },
+  profile(){ const xp=Profile.d.xp%500; $('plevel').textContent=t('level')+' '+Profile.level; $('pxp').textContent=xp+' / 500 XP'; $('pbar').style.width=(xp/5)+'%'; $('pname').value=Profile.d.name; $('pname').readOnly=!!Account.d; },
+  /* ---------- الحساب ---------- */
+  showAccount(){ Game.state='menu'; $('aname').value=Profile.d.name==='لاعب'?'':Profile.d.name; $('askip').hidden=!window.PREVIEW; $('acode').value=''; $('astatus').textContent=''; this.show('account'); },
+  accountDone(){ this.profile(); if(this.screen==='account') this.show('menu'); if(this.screen==='settings') this.fillSettings(); },
+  accountFail(){ if(this.screen==='account') $('askip').hidden=false; },
+  /* ---------- الأصدقاء والدعوات ---------- */
+  fillFriends(){
+    const inRoom=new Set((Net.room?Net.room.players:[]).map(p=>p.name));
+    const html=Net.friends.map(f=>`<div class="friend"><i class="${f.online?'on':''}"></i><span>${esc(f.name)}</span><small>${inRoom.has(f.name)?t('inRoom'):t(f.online?'isOnline':'isOffline')}</small>`+
+      `<button class="opt" data-inv="${esc(f.name)}" ${!f.online||inRoom.has(f.name)?'disabled':''}>${t('invite')}</button><button class="opt" data-unf="${esc(f.name)}" aria-label="${t('remove')}">✕</button></div>`).join('')||`<small>${t('noFriends')}</small>`;
+    if(this.fhtml!==html){ this.fhtml=html; $('flist').innerHTML=html; }
+  },
+  showInvite(from,code){ this.inv=code; $('invtext').textContent=from+' '+t('invitesYou')+' '+code; $('invite').hidden=false; Sound.play('uiGo'); clearTimeout(this.invT); this.invT=setTimeout(()=>$('invite').hidden=true,45000); },
+  acceptInvite(){ $('invite').hidden=true; const code=this.inv; if(Net.room&&Net.room.code===code) return; if(Game.state!=='menu'||Match.mode!=='demo') this.menu(); else Net.leaveRoom(); this.openOnline(); Net.request({t:'join',code}); },
+  menu(){ Net.leaveRoom(); Sound.matchAudio(true); Game.state='menu'; hud.hidden=true; Pad.close(); Input.resetToggles(); HudEdit.close(); Match.demo(); this.profile(); this.show('menu'); },
   play(training){
     Game.state='play'; this.show('none'); hud.hidden=false; Input.resetToggles();
     training?Match.startTraining():this.teamMode==='conquest'?Match.startConquest(this.team):Match.startTDM(this.team);
@@ -74,12 +88,16 @@ const UI={
     Match.startOnline(m); HUD.mode(); HudEdit.apply(); this.fullscreen();
   },
   openOnline(){
-    Game.state='menu'; this.show('online'); $('srv').value=Settings.d.server||''; $('srv').placeholder=location.protocol.startsWith('http')?location.host:'https://your-name.onrender.com'; Net.status(window.PREVIEW?'preview':'');
+    if(!Account.d&&!window.PREVIEW) return this.showAccount();
+    Game.state='menu'; this.show('online'); Net.status(window.PREVIEW?'preview':''); Net.connect();
   },
   fillLobby(){
     const r=Net.room; if(!r) return;
     $('lcode').textContent=r.code;
-    for(const team of ['red','blue']) $('l_'+team).innerHTML=r.players.filter(p=>p.team===team).map(p=>`<div>${esc(p.name)}${p.id===r.host?' ★':''}${p.id===Net.id?' ◄':''}</div>`).join('')||'<div>—</div>';
+    for(const team of ['red','blue']){ const list=r.players.filter(p=>p.team===team&&!p.bot);
+      $('l_'+team).innerHTML=list.map(p=>`<div>${esc(p.name)}${p.id===r.host?' ★':''}${p.id===Net.id?' ◄':''}</div>`).join('')+(list.length<8?`<small>+${8-list.length} ${t('botsFill')}</small>`:'');
+      $('j_'+team).textContent=`${t(team)} ${list.length}/8`; $('j_'+team).disabled=list.length>=8&&Player.team!==team; }
+    this.fillFriends();
     $('lstart').hidden=r.host!==Net.id; $('lwait').hidden=r.host===Net.id;
   },
   async fullscreen(){ try{ await document.documentElement.requestFullscreen({navigationUI:'hide'}); await screen.orientation.lock('landscape'); }catch(_){} },
@@ -88,6 +106,7 @@ const UI={
   /* زر «رجوع» في كل قائمة، وزر الرجوع في أندرويد */
   goBack(){
     if(HudEdit.on) return $('edDone').click();
+    if(!$('invite').hidden) return $('invNo').click();
     const map={team:'tBack',loadout:'lBack',settings:'sBack',online:'oBack',lobby:'lLeave',pauseM:'pResume',results:'rMenu'};
     if(map[this.screen]) $(map[this.screen]).click(); else if(Game.state==='play') this.pause();
   },
@@ -130,10 +149,25 @@ const UI={
       choice('fps',[[30,'30'],[45,'45'],[60,'60']])+choice('effects',[['full',t('full')],['lite',t('lite')],['off',t('fxOff')]])+
       range('btnScale',0.7,1.4,0.05)+range('btnAlpha',0.25,1,0.05)+choice('lang',[['ar','العربية'],['en','English']])+
       `<div class="row"><b>${t('clips')}</b></div>`+Object.values(WEAPONS).map(w=>`<div class="row clip"><span>${w.num}. ${w.n[s.lang==='en'?1:0]}<small>${Clips.source[w.id]?'✓ '+esc(Clips.source[w.id]==='built'?w.num+'.*':Clips.source[w.id]):t('missing')}</small></span><div><button class="opt" data-pick="${w.id}">${t('pick')}</button>${Clips.source[w.id]?`<button class="opt" data-unclip="${w.id}">${t('remove')}</button>`:''}</div></div>`).join('')+
+      (Account.d?`<div class="row"><span>${t('recovery')}</span><b class="sel" dir="ltr">${Account.d.token.match(/.{4}/g).join('-')}</b></div><div class="row"><small>${t('recoveryHint')}</small></div>`:'')+
       `<div class="row"><button class="opt" id="sHud">${t('editHud')}</button><button class="opt" id="sReset">${t('reset')}</button></div>`;
   },
   applySettings(){ Settings.save(); Sound.apply(); Game.applyQuality(); HudEdit.apply(); },
+  initAccount(){
+    const on=(id,fn)=>$(id).addEventListener('click',()=>{ Sound.init(); Sound.play('uiClick'); fn(); });
+    const make=()=>{ const name=$('aname').value.trim(); if(name.length<2){ Net.status('badName'); return; } Net.request({t:'register',name}); };
+    on('acreate',make); $('aname').addEventListener('keydown',e=>{ if(e.key==='Enter') make(); });
+    on('arestore',()=>{ const token=$('acode').value.toUpperCase().replace(/[^A-Z0-9]/g,''); if(token.length!==16){ Net.status('badAuth'); return; } Net.request({t:'auth',token}); });
+    on('askip',()=>{ Net.queue=[]; Net.status(''); this.show('menu'); });
+    on('invYes',()=>this.acceptInvite()); on('invNo',()=>$('invite').hidden=true);
+    for(const id of ['invite']) $(id).addEventListener('pointerdown',e=>e.stopPropagation());
+    const add=()=>{ const name=$('fname').value.trim(); if(name){ Net.raw({t:'addFriend',name}); $('fname').value=''; } };
+    on('fadd',add); $('fname').addEventListener('keydown',e=>{ if(e.key==='Enter') add(); });
+    $('flist').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return; Sound.play('uiClick');
+      if(b.dataset.inv) Net.raw({t:'invite',name:b.dataset.inv}); else if(b.dataset.unf) Net.raw({t:'delFriend',name:b.dataset.unf}); });
+  },
   init(){
+    this.initAccount();
     const on=(id,fn,snd='uiClick')=>$(id).addEventListener('click',()=>{ Sound.init(); Sound.play(snd); fn(); });
     on('bQuick',()=>{ Game.state='menu'; this.teamMode='tdm'; this.fillTeam(); this.show('team'); });
     on('bConq',()=>{ Game.state='menu'; this.teamMode='conquest'; this.fillTeam(); this.show('team'); });
@@ -170,12 +204,11 @@ const UI={
     $('zin').addEventListener('click',()=>this.preview.dist=clamp(this.preview.dist-0.15,0.6,2)); $('zout').addEventListener('click',()=>this.preview.dist=clamp(this.preview.dist+0.15,0.6,2));
     const body=$('sbody');
     $('clipFile').addEventListener('change',async e=>{ const f=e.target.files[0]; if(!f) return; if(!await Clips.set(e.target.dataset.w,f)) alert(t('badClip')); this.fillSettings(); });
-    on('bOnline',()=>this.openOnline()); on('oBack',()=>{ Net.close(); this.show('menu'); },'uiBack');
-    const server=()=>{ Settings.d.server=$('srv').value.trim(); Settings.save(); };
-    on('oCreate',()=>{ server(); Net.open({t:'create',name:Profile.d.name,limit:Profile.d.limit,minutes:Profile.d.minutes}); });
-    on('oJoin',()=>{ server(); const code=$('ocode').value.trim().toUpperCase(); if(code.length!==4){ Net.status('badCode'); return; } Net.open({t:'join',code,name:Profile.d.name}); });
+    on('bOnline',()=>this.openOnline()); on('oBack',()=>{ Net.queue=[]; this.show('menu'); },'uiBack');
+    on('oCreate',()=>Net.request({t:'create',limit:Profile.d.limit,minutes:Profile.d.minutes}));
+    on('oJoin',()=>{ const code=$('ocode').value.trim().toUpperCase(); if(code.length!==4){ Net.status('badCode'); return; } Net.request({t:'join',code}); });
     for(const c of ['red','blue']) on('j_'+c,()=>Net.send({t:'team',team:c}));
-    on('lstart',()=>Net.send({t:'start'}),'uiGo'); on('lLeave',()=>{ Net.close(); this.openOnline(); },'uiBack');
+    on('lstart',()=>Net.send({t:'start'}),'uiGo'); on('lLeave',()=>{ Net.leaveRoom(); this.openOnline(); },'uiBack');
     body.addEventListener('input',e=>{ const g=e.target.dataset.vol; if(g){ Settings.d.vol[g]=+e.target.value; Settings.save(); Sound.apply(); return; } const k=e.target.dataset.k; if(!k) return; Settings.d[k]=+e.target.value; this.applySettings(); });
     body.addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return; Sound.init(); Sound.play('uiClick'); const d=b.dataset;
       if(b.id==='sHud'){ HudEdit.open(); return; }
@@ -188,5 +221,5 @@ const UI={
     const row=(k,key,list)=>`<div class="row"><span>${t(k)}</span><div>${list.map(v=>`<button class="opt${d[key]===v?' on':''}" data-cfg="${key}" data-v="${v}">${v}</button>`).join('')}</div></div>`;
     const conq=this.teamMode==='conquest'; $('tmode').textContent=t(conq?'conqT':'tdm');
     const maps=`<div class="row"><span>${t('map')}</span><div>${['city','desert'].map(v=>`<button class="opt${d.map===v?' on':''}" data-cfg="map" data-v="${v}">${t(v)}</button>`).join('')}</div></div>`;
-    $('tcfg').innerHTML=conq?row('csize','csize',[4,6,8])+row('target','target',[150,300,500]):maps+row('size','size',[2,3,4,5,6])+row('limit','limit',[15,25,40])+row('minutes','minutes',[3,5,8]); }
+    $('tcfg').innerHTML=conq?row('csize','csize',[4,6,8])+row('target','target',[150,300,500]):maps+row('size','size',[2,3,4,5,6,8])+row('limit','limit',[15,25,40])+row('minutes','minutes',[3,5,8]); }
 };

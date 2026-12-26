@@ -112,6 +112,7 @@ class Bot{
     const fly=dist/(w.speed*0.75), d=[a.x-from[0],a.y+(a.aimY||1.2)-0.15-from[1]+0.5*w.gravity*fly*fly,a.z-from[2]], l=Math.hypot(...d), err=0.035+dist*0.0006+w.spread;
     for(let p=0;p<(w.pellets>1?5:1);p++) Projectiles.spawn(from,d.map(v=>(v/l+(Math.random()-0.5)*err*2)*w.speed*0.75),w,this,w.color);
     this.kick=1; this.protect=0;
+    if(Net.mine(this)){ const b=Projectiles.list[Projectiles.list.length-1]; Net.shot(w.id,from,b.v,-1,false,this.id); }
     if(Match.sounds) Sound.shot(w,this,this.x,this.y+1.4,this.z);
     if(--this.ammo<=0){ this.ammo=w.mag; this.cool=w.reload; }
   }

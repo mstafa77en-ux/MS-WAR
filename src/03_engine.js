@@ -14,6 +14,21 @@ precision mediump float;
 varying vec3 vP,vN,vC,vO; varying float vm;
 uniform vec3 uEye,uSun,uFog; uniform float uFogD,uAlpha,uFlash,uTexOn,uScale,uRefl,uShadow,uHalf;
 uniform sampler2D uTex,uLight;
+#if Q>0
+uniform sampler2D uSmap; uniform mat4 uL; uniform float uSmapOn,uTexel;
+float depthAt(vec2 p){ return dot(texture2D(uSmap,p).rgb,vec3(1.0,1.0/255.0,1.0/65025.0)); }
+/* ظل الشمس الحقيقي: خريطة عمق للمدينة تُرسم مرة واحدة */
+float sunShadow(vec3 N){
+  vec3 q=(uL*vec4(vP+N*0.14+uSun*0.06,1.0)).xyz*0.5+0.5;
+  if(q.x<0.0||q.x>1.0||q.y<0.0||q.y>1.0) return 0.0;
+  float z=q.z-0.00045;
+#if Q>1
+  float s=0.0; for(int i=0;i<4;i++){ vec2 o=vec2(i<2?-0.7:0.7,(i==0||i==2)?-0.7:0.7); s+=step(depthAt(q.xy+o*uTexel),z); } return s*0.25;
+#else
+  return step(depthAt(q.xy),z);
+#endif
+}
+#endif
 float h(vec2 p){ return fract(sin(dot(p,vec2(12.99,78.23)))*43758.5); }
 float noise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x), mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x), f.y); }
 void main(){
@@ -27,6 +42,18 @@ void main(){
   if(uTexOn>0.5){
     vec2 uv=abs(N.y)>0.5 ? vP.xz : (abs(N.x)>0.5 ? vP.zy : vP.xy);
     tex=texture2D(uTex,uv*uScale).r; col*=tex*1.18;
+#if Q>0
+    /* طبقة ثانية أدق تكسر تكرار الخامة */
+    col*=0.88+0.24*noise(uv*0.55)*noise(uv*0.13+7.0)+0.1*noise(uv*9.0)-0.02;
+#endif
+#if Q>1
+    /* نتوءات السطح من نفس الخامة */
+    if(length(uEye-vP)<45.0){
+      float dx=texture2D(uTex,(uv+vec2(0.035,0.0))*uScale).r-tex, dy=texture2D(uTex,(uv+vec2(0.0,0.035))*uScale).r-tex;
+      vec3 T=abs(N.y)>0.5?vec3(1,0,0):(abs(N.x)>0.5?vec3(0,0,1):vec3(1,0,0)), B=abs(N.y)>0.5?vec3(0,0,1):vec3(0,1,0);
+      N=normalize(N-(T*dx+B*dy)*1.6);
+    }
+#endif
   }
   if(vm>1.5){
     if(vm<2.5){ spec=0.04; gloss=6.0; }
@@ -48,9 +75,18 @@ void main(){
   }
   float sh=0.0;
   if(uShadow>0.0 && vP.y<0.3 && N.y>0.6) sh=texture2D(uLight,(vP.xz+uHalf)/(2.0*uHalf)).r*uShadow;
+#if Q>0
+  if(uSmapOn>0.5){ float cast_=sunShadow(N)*0.92; sh=max(sh*0.45,cast_); }
+#endif
+#if Q>1
+  /* برك ماء صغيرة على الإسفلت تعكس السماء */
+  if(vm>6.5&&vm<7.5&&vP.y<0.3&&N.y>0.6){ float wet=smoothstep(0.62,0.72,noise(vP.xz*0.23)*0.75+noise(vP.xz*1.1)*0.25); col*=1.0-wet*0.45; refl=wet*0.75; spec=mix(spec,0.9,wet); gloss=mix(gloss,90.0,wet); N=normalize(mix(N,vec3(0,1,0),wet)); }
+#endif
   float d=max(dot(N,uSun),0.0)*(1.0-sh);
-  vec3 sky=mix(vec3(0.30,0.27,0.25),vec3(0.50,0.60,0.78),N.y*0.5+0.5);
-  vec3 lit=col*(sky*(1.0-sh*0.3)+vec3(1.12,0.95,0.72)*d*0.74);
+  /* ضوء سماء أزرق من فوق، ونور مرتد دافئ من الأرض، وعتمة خفيفة أسفل الجدران */
+  vec3 sky=mix(vec3(0.31,0.27,0.22),vec3(0.46,0.57,0.80),N.y*0.5+0.5);
+  float ao=abs(N.y)<0.5?mix(0.74,1.0,smoothstep(0.0,1.5,vP.y)):1.0;
+  vec3 lit=col*(sky*(1.0-sh*0.3)*ao+vec3(1.22,1.0,0.70)*d*0.78);
   if(uRefl>0.0){
     lit+=vec3(1.0,0.9,0.7)*pow(max(dot(N,normalize(uSun+V)),0.0),gloss)*spec*(1.0-sh);
     if(refl>0.0){ vec3 R=reflect(-V,N);
@@ -58,6 +94,9 @@ void main(){
       float fr=0.25+0.75*pow(1.0-max(dot(N,V),0.0),3.0);
       lit=mix(lit,env,refl*fr); }
   }
+  /* تدرج سينمائي: تباين ولون أغنى بدون حرق الإضاءة */
+  lit=mix(lit,lit*lit*(3.0-2.0*lit),0.28*step(max(lit.r,max(lit.g,lit.b)),1.0));
+  lit=mix(vec3(dot(lit,vec3(0.3,0.59,0.11))),lit,1.08);
   if(vm>0.5 && vm<1.5) lit=vC;
   lit=uFlash<0.0 ? lit*(1.0+uFlash) : mix(lit,vec3(1.0),uFlash);
   /* ضباب جوي: يزداد بالمسافة ويخف مع الارتفاع */
@@ -65,8 +104,8 @@ void main(){
   float f=(1.0-exp(-pow(dist*uFogD,1.6)))*clamp(1.15-vP.y*0.012,0.25,1.0);
   gl_FragColor=vec4(mix(lit,uFog,f),uAlpha);
 }`;
-function program(vs,fs){
-  const p=gl.createProgram();
+function program(vs,fs,attrs){
+  const p=gl.createProgram(); if(attrs) attrs.forEach((n,i)=>gl.bindAttribLocation(p,i,n));
   for(const [type,src] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){
     const s=gl.createShader(type); gl.shaderSource(s,src); gl.compileShader(s);
     if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
@@ -75,7 +114,19 @@ function program(vs,fs){
   gl.linkProgram(p); if(!gl.getProgramParameter(p,gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
   return p;
 }
-const prog=program(VS,FS);
+/* ثلاث نسخ من المظلّل: خفيفة ومتوسطة وعالية، حتى لا يدفع الموبايل الضعيف ثمن المؤثرات */
+const HIGHP=gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER,gl.HIGH_FLOAT).precision>0;
+const A={p:0,n:1,c:2,m:3};
+const UNIFORMS=['uVP','uM','uEye','uSun','uFog','uFogD','uAlpha','uFlash','uTexOn','uScale','uTex','uLight','uRefl','uShadow','uHalf','uSmap','uL','uSmapOn','uTexel'];
+const variants={}; let prog, U;
+function useQuality(q){
+  if(!HIGHP) q=0;
+  let v=variants[q];
+  if(!v){ const p=program(VS,'#define Q '+q+'\n'+FS,['p','n','c','m']), u={}; for(const n of UNIFORMS) u[n]=gl.getUniformLocation(p,n);
+    gl.useProgram(p); gl.uniform1i(u.uTex,0); gl.uniform1i(u.uLight,1); gl.uniform1i(u.uSmap,2); v=variants[q]={p,u}; }
+  prog=v.p; U=v.u; gl.useProgram(prog);
+}
+useQuality(0);
 const skyProg=program(`attribute vec2 p; varying vec2 v; void main(){ v=p; gl_Position=vec4(p,0.0,1.0); }`,
 `precision mediump float; varying vec2 v; uniform vec3 uF,uR,uU,uSun,uFog; uniform vec2 uT; uniform float uClouds,uTime;
 float h(vec2 p){ return fract(sin(dot(p,vec2(12.99,78.23)))*43758.5); }
@@ -87,12 +138,10 @@ void main(){ vec3 d=normalize(uF+uR*v.x*uT.x+uU*v.y*uT.y);
    c=mix(c,vec3(1.0,0.95,0.9),smoothstep(0.52,0.82,n)*clamp(d.y*5.0,0.0,1.0)*0.8); }
  float s=max(dot(d,uSun),0.0); c+=vec3(1.0,0.82,0.52)*(pow(s,700.0)*1.3+pow(s,10.0)*0.24);
  gl_FragColor=vec4(c,1.0); }`);
-const A={p:gl.getAttribLocation(prog,'p'),n:gl.getAttribLocation(prog,'n'),c:gl.getAttribLocation(prog,'c'),m:gl.getAttribLocation(prog,'m')};
-const U={}; for(const n of ['uVP','uM','uEye','uSun','uFog','uFogD','uAlpha','uFlash','uTexOn','uScale','uTex','uLight','uRefl','uShadow','uHalf']) U[n]=gl.getUniformLocation(prog,n);
 const SU={}; for(const n of ['uF','uR','uU','uSun','uFog','uT','uClouds','uTime']) SU[n]=gl.getUniformLocation(skyProg,n);
 const skyP=gl.getAttribLocation(skyProg,'p');
 const skyBuf=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,skyBuf); gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
-gl.useProgram(prog); gl.uniform1i(U.uTex,0); gl.uniform1i(U.uLight,1);
+gl.useProgram(prog);
 
 /* ===================== باني المجسمات ===================== */
 const xfP=(m,p)=>m?[m[0]*p[0]+m[4]*p[1]+m[8]*p[2]+m[12], m[1]*p[0]+m[5]*p[1]+m[9]*p[2]+m[13], m[2]*p[0]+m[6]*p[1]+m[10]*p[2]+m[14]]:p;
@@ -163,3 +212,33 @@ function draw(mesh,model=IDENT,alpha=1,flash=0){
   gl.drawArrays(gl.TRIANGLES,0,mesh.n); Stats.draws++; Stats.tris+=mesh.n/3;
 }
 const blend=(on,additive)=>{ if(on){ gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA,additive?gl.ONE:gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); } else { gl.depthMask(true); gl.disable(gl.BLEND); } };
+
+/* ===================== خريطة ظل الشمس (للمتوسطة والعالية) ===================== */
+const SunMap={
+  prog:null, L:null,
+  build(size){
+    if(!this.prog){ this.prog=program('attribute vec3 p; uniform mat4 uL; void main(){ gl_Position=uL*vec4(p,1.0); }',
+      'precision highp float; void main(){ vec3 e=fract(gl_FragCoord.z*vec3(1.0,255.0,65025.0)); gl_FragColor=vec4(e-e.yzz*vec3(1.0/255.0,1.0/255.0,0.0),1.0); }',['p']); this.L=gl.getUniformLocation(this.prog,'uL'); }
+    const S=World.sun, R=norm([S[2],0,-S[0]]), V=[S[1]*R[2]-S[2]*R[1],S[2]*R[0]-S[0]*R[2],S[0]*R[1]-S[1]*R[0]], r=World.HALF*1.45;
+    const m=new Float32Array([R[0]/r,V[0]/r,-S[0]/r,0, R[1]/r,V[1]/r,-S[1]/r,0, R[2]/r,V[2]/r,-S[2]/r,0, 0,0,0,1]);
+    const tex=gl.createTexture(); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D,tex);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,size,size,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+    for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.NEAREST],[gl.TEXTURE_MAG_FILTER,gl.NEAREST],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D,k,v);
+    const fb=gl.createFramebuffer(), rb=gl.createRenderbuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER,fb); gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,tex,0);
+    gl.bindRenderbuffer(gl.RENDERBUFFER,rb); gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT16,size,size); gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,rb);
+    gl.bindTexture(gl.TEXTURE_2D,null); gl.activeTexture(gl.TEXTURE0);
+    const ok=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE;
+    if(ok){
+      gl.viewport(0,0,size,size); gl.clearColor(1,1,1,1); gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST);
+      gl.useProgram(this.prog); gl.uniformMatrix4fv(this.L,false,m); for(const i of [1,2,3]) gl.disableVertexAttribArray(i); gl.enableVertexAttribArray(0);
+      const b=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,b);
+      for(const c of World.chunks){ if(c.far) continue; gl.bufferData(gl.ARRAY_BUFFER,c.data,gl.STREAM_DRAW); gl.vertexAttribPointer(0,3,gl.FLOAT,false,40,0); gl.drawArrays(gl.TRIANGLES,0,c.data.length/10); }
+      gl.deleteBuffer(b);
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER,null); gl.deleteFramebuffer(fb); gl.deleteRenderbuffer(rb);
+    return {size,tex,m,ok};
+  },
+  /* تُبنى مرة لكل خريطة وحجم ثم تبقى محفوظة */
+  get(size){ const s=World.smap; if(s&&s.size===size) return s; if(s) gl.deleteTexture(s.tex); return World.smap=this.build(size); }
+};

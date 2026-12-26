@@ -7,6 +7,9 @@ const Textures={
     gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
     return {t,s:scale};
   },
+  /* وضوح الخامات عند النظر بزاوية مائلة (متوسطة وعالية) */
+  sharpen(n){ const e=gl.getExtension('EXT_texture_filter_anisotropic'); if(!e) return; const max=gl.getParameter(e.MAX_TEXTURE_MAX_ANISOTROPY_EXT);
+    for(const m of Object.values(this.byMat)){ gl.bindTexture(gl.TEXTURE_2D,m.t); gl.texParameterf(gl.TEXTURE_2D,e.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(n,max)); } gl.bindTexture(gl.TEXTURE_2D,null); },
   build(){
     let seed=7; const R=()=>(seed=(seed*16807)%2147483647)/2147483647;
     const g=v=>{v=Math.max(0,Math.min(255,v|0)); return `rgb(${v},${v},${v})`;};

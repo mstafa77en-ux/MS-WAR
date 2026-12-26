@@ -2,3 +2,4 @@ android/.gradle/
 android/app/build/
 *.apk
 *.keystore
+server/accounts.json

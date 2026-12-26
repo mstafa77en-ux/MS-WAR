@@ -168,3 +168,23 @@ th,td{padding:4px 12px;border-bottom:1px solid #ffffff22} tr.me{background:rgba(
 #vmsg{display:block;min-height:16px;color:#ffb454;margin-bottom:4px}
 #padtag{position:absolute;left:0;top:0;font-size:12px;font-weight:800;color:#ffd21f;text-shadow:0 0 3px #000,0 1px 2px #000;white-space:nowrap;pointer-events:none}
 @media (max-width:740px){ #hp,#ammo{left:47%} }
+
+#aname,#acode,#fname{background:var(--panel);border:1.5px solid var(--line);border-radius:8px;color:var(--ink);font:700 17px var(--font);padding:9px 12px;text-align:center;width:min(240px,55%)}
+#aname,#fname{-webkit-user-select:text;user-select:text}
+#account .big{vertical-align:middle;font-size:16px;padding:10px 20px}
+#account p{margin:8px auto;max-width:520px}
+#account summary{cursor:pointer;font-size:13px;opacity:.8}
+#astatus,#lnote{min-height:20px;color:var(--amber);font-size:14px}
+#friends{max-width:520px;margin:0 auto}
+#friends h3{margin:6px 0;color:var(--amber)}
+#friends .row{justify-content:center}
+.friend{display:flex;align-items:center;gap:8px;margin:6px 0;background:var(--panel);border-radius:8px;padding:5px 10px}
+.friend i{width:10px;height:10px;border-radius:50%;background:#666;flex:none} .friend i.on{background:#3dff98}
+.friend span{flex:1;text-align:start;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.friend small{opacity:.7}
+.card small{display:block;font-size:12px;opacity:.6;font-weight:400;margin-top:4px}
+.cards .card>div{max-height:200px;overflow-y:auto;font-size:13px}
+#invite{position:absolute;left:50%;top:10px;transform:translateX(-50%);z-index:9;background:rgba(10,14,22,.96);border:2px solid var(--amber);border-radius:14px;padding:10px 18px;text-align:center;font-size:15px;min-width:260px}
+#invite>div{display:flex;gap:10px;justify-content:center;margin-top:8px}
+#invYes{border-color:#3dff98;background:rgba(30,190,100,.45);font-size:15px;padding:9px 22px} #invNo{font-size:15px;padding:9px 22px}
+.sel{-webkit-user-select:text;user-select:text;letter-spacing:.05em}

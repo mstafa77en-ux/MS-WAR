@@ -37,15 +37,16 @@ const Match={
   startOnline(m){
     this.clear(); this.mode='online'; World.load('city'); Vehicles.reset('online'); this.limit=m.limit; this.time=m.time; this.score=m.score||{red:0,blue:0}; this.sounds=true;
     Object.assign(Player,{kills:0,deaths:0,score:0,name:Profile.d.name}); this.actors.push(Player);
-    for(const a of Net.others.values()){ Object.assign(a,{stance:'stand',aimY:1.2,alive:true,hp:100,kills:0,deaths:0,score:0,vehicle:null,die:0,net:null,y:-50}); this.bots.push(a); this.actors.push(a); }
     Player.place(m.spawn[0],m.spawn[1],Player.team==='red'?-Math.PI/2:Math.PI/2); Weapons.reset(); this.live=true;
+    for(const a of Net.others.values()){ Object.assign(a,{stance:'stand',aimY:1.2,alive:true,hp:100,kills:0,deaths:0,score:0,vehicle:null,die:0,net:null,y:-50});
+      this.bots.push(a); this.actors.push(a); if(a instanceof Bot){ a.spawn(); a.respawn=1e9; } }
     (m.vehicles||[]).forEach(([hp,dead,driver,stored],i)=>{ const v=Vehicles.all[i]; if(stored) return; if(v.stored) Pad.deploy(v); v.hp=hp; if(dead){ v.dead=true; if(v.kind==='jet') v.state='wreck'; }
       const a=driver&&Net.others.get(driver); if(a){ v.driver=a; v.empty=false; a.vehicle=v; } });
   },
   spawnPlayer(){ const s=this.spawnPoint(Player.team); Player.place(s[0],s[1],Player.team==='red'?-Math.PI/2:Math.PI/2); Player.protect=2; Player.respawn=0; Weapons.reset(); Input.aim=false; },
   damage(a,dmg,by,head){
     if(!a.alive||a.protect>0||!this.live) return false;
-    if(this.mode==='online'){ if(by!==Player) return false; Net.hit(a,dmg,head); return a!==Player; }
+    if(this.mode==='online'){ if(by===Player){ Net.hit(a,dmg,head); return a!==Player; } if(Net.mine(by)) Net.hit(a,dmg,head,by.id); return false; }
     a.hp-=dmg; a.hurtT=0;
     if(a===Player){ Sound.play('hurt'); Player.shake=Math.min(0.06,Player.shake+0.025); HUD.damage(by);
       if(Settings.d.vibrate&&navigator.vibrate) try{ navigator.vibrate(25); }catch(_){} }

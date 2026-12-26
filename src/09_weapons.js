@@ -213,7 +213,7 @@ const ViewModel={
     }
     const base=M.chain(M.t(x,y,z),M.ry(ry),M.rx(rx),M.rz(rz));
     gl.uniformMatrix4fv(U.uVP,false,M.persp(aspect>1.2?0.95:1.2,aspect,0.02,10));
-    gl.uniform3f(U.uEye,0,0,0); gl.uniform1f(U.uFogD,0); gl.uniform3f(U.uSun,0.35,0.8,0.48); gl.uniform1f(U.uShadow,0); gl.uniform1f(U.uRefl,1);
+    gl.uniform3f(U.uEye,0,0,0); gl.uniform1f(U.uFogD,0); gl.uniform3f(U.uSun,0.35,0.8,0.48); gl.uniform1f(U.uShadow,0); gl.uniform1f(U.uSmapOn,0); gl.uniform1f(U.uRefl,1);
     const arms=this.arms[Match.mode==='tdm'?Player.team:'none'];
     draw(p.body,base);
     if(w.id==='minigun') draw(p.mag,M.chain(base,M.rz(this.barrel||0)));

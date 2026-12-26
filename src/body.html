@@ -91,7 +91,6 @@
     <p><button class="big main" id="oCreate" data-t="create"></button></p>
     <div class="row"><span data-t="code"></span><div><input type="text" id="ocode" maxlength="4" autocomplete="off" autocapitalize="characters" dir="ltr"><button class="opt" id="oJoin" data-t="join"></button></div></div>
     <div id="nstatus" role="status"></div>
-    <div class="row"><span data-t="server"></span><input type="text" id="srv" autocomplete="off" dir="ltr"></div>
   </div></div>
 
   <div class="screen" id="lobby"><div class="sheet">
@@ -102,7 +101,24 @@
       <div class="card" style="border-color:var(--blue)"><button class="opt" id="j_blue" data-t="blue"></button><div id="l_blue"></div></div>
     </div>
     <p><button class="big main" id="lstart" data-t="start"></button><span id="lwait" data-t="waitHost"></span></p>
+    <div id="friends">
+      <h3 data-t="friends"></h3>
+      <div class="row"><input type="text" id="fname" maxlength="14" autocomplete="off" data-ph="fname"><button class="opt" id="fadd" data-t="addFriend"></button></div>
+      <div id="lnote" role="status"></div>
+      <div id="flist"></div>
+    </div>
   </div></div>
+
+  <div class="screen" id="account"><div class="sheet">
+    <h2 data-t="accTitle"></h2>
+    <p data-t="accHint"></p>
+    <p><input type="text" id="aname" maxlength="14" autocomplete="off" data-ph="name"> <button class="big main" id="acreate" data-t="accMake"></button></p>
+    <div id="astatus" role="status"></div>
+    <details><summary data-t="haveAcc"></summary><p><input type="text" id="acode" maxlength="19" autocomplete="off" autocapitalize="characters" dir="ltr" data-ph="recovery"> <button class="opt" id="arestore" data-t="restore"></button></p></details>
+    <p><button class="opt" id="askip" data-t="playOffline" hidden></button></p>
+  </div></div>
+
+  <div id="invite" dir="rtl" hidden><b id="invtext"></b><div><button class="opt" id="invYes" data-t="accept"></button><button class="opt" id="invNo" data-t="decline"></button></div></div>
 
   <div class="screen" id="pauseM"><div class="sheet">
     <h2 data-t="paused"></h2>

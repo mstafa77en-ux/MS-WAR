@@ -1,14 +1,14 @@
 /* ===================== إدارة الخرائط + خريطة الصحراء ===================== */
 Object.assign(World,{
   name:'city', ncs:1, NH:80, tcs:2, view:0, fog:[0.68,0.76,0.86], cache:{},
-  STATE:['name','colliders','chunks','boxes','surfaces','targets','stations','spawns','grid','GN','lightmap','nav','HALF','ncs','NH','tcs','view','fog','veh','zones','tnav'],
+  STATE:['name','colliders','chunks','boxes','surfaces','targets','stations','spawns','grid','GN','lightmap','smap','nav','HALF','ncs','NH','tcs','view','fog','veh','zones','tnav'],
   /* تبديل الخريطة: كل خريطة تُبنى مرة واحدة ثم تبقى محفوظة */
   load(name){
     if(this.name===name) return;
     const keep={}; for(const k of this.STATE) keep[k]=this[k]; keep.tnav=Vehicles.tnav; this.cache[this.name]=keep;
     const c=this.cache[name];
     if(c){ for(const k of this.STATE) this[k]=c[k]; Vehicles.tnav=c.tnav; gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D,this.lightmap); gl.activeTexture(gl.TEXTURE0); return; }
-    this.name=name; this.colliders=[]; this.chunks=[]; this.boxes=[]; this.surfaces=[]; this.targets=[]; this.dynamic=[];
+    this.name=name; this.smap=null; this.colliders=[]; this.chunks=[]; this.boxes=[]; this.surfaces=[]; this.targets=[]; this.dynamic=[];
     this.buildDesert(); Vehicles.buildTankNav();
   },
   buildDesert(){

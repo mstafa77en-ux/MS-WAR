@@ -7,8 +7,8 @@ a=src.index('/* ---------- قواعد اللعبة'); b=src.index('server.listen
 rules=src[a:b]
 head="""/* ملف مولَّد بواسطة tools/make_worker.py — لا تعدّله يدوياً */
 /* سيرفر MS WAR على Cloudflare: كل الغرف داخل Durable Object واحد */
-function createGame(){
-const clients=new Set(), timers=[], MAX_ROOMS=40, MAX_PLAYERS=8;
+function createGame(DB){
+const clients=new Set(), timers=[], MAX_ROOMS=40, MAX_PLAYERS=16, TEAM=8;
 const crypto={randomInt:n=>Math.floor(globalThis.crypto.getRandomValues(new Uint32Array(1))[0]/4294967296*n)};
 /* المؤقتات تعمل فقط حين يوجد لاعبون */
 const jobs=[], every=(fn,ms)=>jobs.push([fn,ms]);
@@ -19,10 +19,10 @@ function attach(ws){
     send(o){ try{ ws.send(JSON.stringify(o)); }catch(_){} }, close(){ try{ ws.close(1000,'bye'); }catch(_){} }};
   clients.add(c);
   if(!timers.length) for(const [fn,ms] of jobs) timers.push(setInterval(fn,ms));
-  const bye=()=>{ if(!clients.delete(c)) return; leave(c); c.close(); if(!clients.size){ timers.forEach(clearInterval); timers.length=0; } };
+  const bye=()=>{ if(!clients.delete(c)) return; drop(c); c.close(); if(!clients.size){ timers.forEach(clearInterval); timers.length=0; } };
   ws.addEventListener('message',e=>{
     const now=Date.now(); c.seen=now; if(now-c.window>1000){ c.window=now; c.msgs=0; }
-    if(typeof e.data!=='string'||e.data.length>8192||++c.msgs>300) return bye();
+    if(typeof e.data!=='string'||e.data.length>8192||++c.msgs>600) return bye();
     try{ onMessage(c,JSON.parse(e.data)); }catch(err){ console.error('bad message',err.message); }
   });
   ws.addEventListener('close',bye); ws.addEventListener('error',bye);
@@ -33,7 +33,13 @@ return {attach,rooms,clients,timers};
 }
 
 export class Lobby{
-  constructor(){ this.game=createGame(); }
+  /* الحسابات محفوظة بتخزين الـ Durable Object وتبقى بعد إعادة النشر */
+  constructor(state){
+    state.blockConcurrencyWhile(async()=>{
+      const all=await state.storage.list({prefix:'a:'});
+      this.game=createGame({all:[...all.values()],save:a=>{ state.storage.put('a:'+a.key,a); }});
+    });
+  }
   fetch(){
     const [client,server]=Object.values(new WebSocketPair());
     server.accept(); this.game.attach(server);

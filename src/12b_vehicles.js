@@ -136,7 +136,7 @@ const Vehicles={
   },
   damage(v,dmg,by){
     if(v.dead||dmg<=0||!Match.live) return;
-    if(Match.mode==='online'){ if(by===Player||by===Player.vehicle) Net.vhit(v,dmg); return; }
+    if(Match.mode==='online'){ if(by===Player||by===Player.vehicle) Net.vhit(v,dmg); else if(Net.mine(by)) Net.vhit(v,dmg,by.id); return; }
     v.hp=Math.max(0,v.hp-dmg); v.flash=0.5;
     if(!v.empty&&v!==Player.vehicle&&by&&!by.dead) v.target=by.vehicle||(by.kind?by:v.target);
     if(v.hp<=0) this.destroy(v,by);
