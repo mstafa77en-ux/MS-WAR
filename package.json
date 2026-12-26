@@ -1,1 +1,1 @@
-{ "name": "ms-war", "private": true, "scripts": { "build": "echo ok" } }
+{ "name": "ms-war", "private": true, "scripts": { "build": "echo ok", "postinstall": "node tools/ci_shim.js" } }
