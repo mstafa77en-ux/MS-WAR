@@ -1,11 +1,11 @@
 /* ===================== المعدات الستة (بترتيب الصور من 1 إلى 6) ===================== */
 const WEAPONS={
-  ak:{ n:['AK-47','AK-47'], num:1, dmg:24, vdmg:4, delay:0.1, mag:30, reload:2.1, speed:170, color:[1,0.8,0.35], kick:1.2, shake:0.015, spread:0.013, zoom:1.5, muzzle:-0.78, auto:true },
-  shotgun:{ n:['شوزن','Pump shotgun'], num:2, dmg:14, vdmg:1.5, pellets:8, delay:0.9, mag:6, reload:2.4, speed:110, color:[1,0.7,0.3], kick:3, shake:0.045, spread:0.06, zoom:1.2, muzzle:-0.72 },
-  rpg:{ n:['RPG-7','RPG-7'], num:3, dmg:130, vdmg:420, delay:1, mag:1, reload:2.8, speed:48, gravity:2, splash:5, size:0.16, color:[1,0.6,0.2], kick:2.8, shake:0.055, spread:0, zoom:1.6, muzzle:-0.92, kind:'rocket' },
-  at4:{ n:['AT4','AT4'], num:4, dmg:150, vdmg:500, delay:1.2, mag:1, reload:3.6, speed:70, gravity:1.5, splash:4.2, size:0.14, color:[1,0.75,0.35], kick:3.2, shake:0.06, spread:0, zoom:1.8, muzzle:-0.62, kind:'rocket', slow:0.9 },
-  grenade:{ n:['قنبلة M26','M26 grenade'], num:5, dmg:140, vdmg:220, delay:1.1, mag:4, reload:2.5, speed:21, gravity:14, splash:6, size:0.13, color:[0.3,0.36,0.2], kick:0, shake:0.01, spread:0, zoom:1.1, muzzle:-0.4, kind:'grenade' },
-  minigun:{ n:['ميني كن','Minigun'], num:6, dmg:13, vdmg:3, delay:0.055, mag:150, reload:4.2, speed:170, color:[1,0.85,0.4], kick:0.45, shake:0.011, spread:0.032, zoom:1.25, muzzle:-0.93, auto:true, slow:0.72, spin:0.35 }
+  ak:{ n:['AK-47','AK-47'], num:1, dmg:24, vdmg:4, delay:0.1, mag:30, reload:2.1, speed:170, color:[1,0.8,0.35], kick:1.2, shake:0.015, spread:0.013, zoom:3, scope:'acog', sn:['منظار 4× بسهم أحمر','4x chevron'], muzzle:-0.78, auto:true },
+  shotgun:{ n:['شوزن','Pump shotgun'], num:2, dmg:14, vdmg:1.5, pellets:8, delay:0.9, mag:6, reload:2.4, speed:110, color:[1,0.7,0.3], kick:3, shake:0.045, spread:0.06, zoom:1.4, scope:'holo', sn:['نقطة حمراء بحلقة','Holo ring'], muzzle:-0.72 },
+  rpg:{ n:['RPG-7','RPG-7'], num:3, dmg:130, vdmg:420, delay:1, mag:1, reload:2.8, speed:48, gravity:2, splash:5, size:0.16, color:[1,0.6,0.2], kick:2.8, shake:0.055, spread:0, zoom:2.5, scope:'pgo', sn:['منظار قاذف أخضر مع المسافة','Launcher optic'], muzzle:-0.92, kind:'rocket' },
+  at4:{ n:['AT4','AT4'], num:4, dmg:150, vdmg:500, delay:1.2, mag:1, reload:3.6, speed:70, gravity:1.5, splash:4.2, size:0.14, color:[1,0.75,0.35], kick:3.2, shake:0.06, spread:0, zoom:2, scope:'ring', sn:['حلقات برتقالية مع المسافة','Ring sight'], muzzle:-0.62, kind:'rocket', slow:0.9 },
+  grenade:{ n:['قنبلة M26','M26 grenade'], num:5, dmg:140, vdmg:220, delay:1.1, mag:4, reload:2.5, speed:21, gravity:14, splash:6, size:0.13, color:[0.3,0.36,0.2], kick:0, shake:0.01, spread:0, zoom:1.3, scope:'arc', sn:['أقواس رمي مع المسافة','Throw sight'], muzzle:-0.4, kind:'grenade' },
+  minigun:{ n:['ميني كن','Minigun'], num:6, dmg:13, vdmg:3, delay:0.055, mag:150, reload:4.2, speed:170, color:[1,0.85,0.4], kick:0.45, shake:0.011, spread:0.032, zoom:1.8, scope:'web', sn:['شبكة دائرية مضادة','Spider ring'], muzzle:-0.93, auto:true, slow:0.72, spin:0.35 }
 };
 for(const [id,w] of Object.entries(WEAPONS)){ w.id=id; w.gravity=w.gravity||0; w.splash=w.splash||0; w.size=w.size||0.045; w.pellets=w.pellets||1; }
 const WEAPON_IDS=Object.keys(WEAPONS);

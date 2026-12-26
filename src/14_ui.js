@@ -8,11 +8,19 @@ const HUD={
   damage(by){ this.dmgT=0.7; this.dmgFrom=by; },
   feed(){ $('feed').innerHTML=Match.feed.map(f=>`<div><b style="color:${TEAMS[f.a.team].css}">${esc(f.a.name)}</b> ${f.head?'◎':'›'} <b style="color:${TEAMS[f.b.team].css}">${esc(f.b.name)}</b></div>`).join(''); },
   mode(){ const m=Match.mode; $('board').hidden=m!=='tdm'&&m!=='online'&&m!=='conquest'; $('zones').hidden=$('zmarks').hidden=m!=='conquest'; $('capbox').hidden=true; $('cnote').style.opacity=0; $('feed').classList.toggle('low',m==='conquest'); $('counts').hidden=m==='training'; $('train').hidden=m!=='training'; $('hp').hidden=false; this.cache={}; this.ammo(); },
+  /* رسم المنظار حسب السلاح، ومسافة الهدف الحقيقية تحت المنتصف */
+  sight(kind,dt){
+    const el=$('scope'); if(el.dataset.k!==kind){ el.dataset.k=kind; el.innerHTML=`<svg viewBox="-100 -100 200 200">${SIGHTS[kind]}</svg><b></b>`; this.rangeT=0; }
+    if(!['pgo','ring','arc'].includes(kind)||(this.rangeT-=dt)>0) return;
+    this.rangeT=0.2; const c=Player.camera(), hit=Combat.ray([c.x,c.y,c.z],forward(Player.yaw,Player.pitch),150,Player);
+    el.lastChild.textContent=hit?Math.round(hit.t)+' m':'--- m';
+  },
   clock(s){ s=Math.max(0,Math.ceil(s)); return (s/60|0)+':'+String(s%60).padStart(2,'0'); },
   update(dt){
     this.spread=approach(this.spread,Player.moving*(Player.running?8:3)+Weapons.cfg.spread*180,10,dt); this.hitT=Math.max(0,this.hitT-dt); this.dmgT=Math.max(0,this.dmgT-dt);
     $('cross').style.setProperty('--gap',this.spread.toFixed(1)+'px'); $('hit').style.opacity=this.hitT>0?1:0;
-    const scoped=Weapons.cfg.scope&&Player.aim>0.85; $('scope').hidden=!scoped; $('cross').hidden=scoped||!Player.alive;
+    const scoped=!!Weapons.cfg.scope&&Player.aim>0.85&&Player.alive; $('scope').hidden=!scoped; $('cross').hidden=scoped||!Player.alive;
+    if(scoped) this.sight(Weapons.cfg.scope,dt);
     $('hurt').style.opacity=clamp(this.dmgT+(100-Player.hp)/140,0,0.9).toFixed(2);
     const by=this.dmgFrom;
     if(this.dmgT>0&&by&&by!==Player){ const a=Math.atan2(by.x-Player.x,-(by.z-Player.z))+Player.yaw; $('dir').style.transform=`rotate(${a}rad)`; $('dir').style.opacity=1; } else $('dir').style.opacity=0;
@@ -50,6 +58,16 @@ const HUD={
     }
     for(;n<this.tags.length;n++) this.tags[n].hidden=true;
   }
+};
+const line=(d,c,w=0.8)=>`<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}"/>`;
+const ring=(r,c,w=0.8)=>`<circle r="${r}" fill="none" stroke="${c}" stroke-width="${w}"/>`;
+const SIGHTS={
+  acog: line('M-100 0H-14M14 0H100M0 16V100','#000',1.4)+line('M-7 8L0 0L7 8','#ff2d20',2)+line('M-4 22H4M-3 32H3M-2 42H2','#000',1.2),
+  holo: `<rect x="-52" y="-42" width="104" height="84" rx="20" fill="none" stroke="#11151d" stroke-width="7"/>`+ring(20,'#ff3b30',1.6)+`<circle r="1.8" fill="#ff3b30"/>`+line('M0 -26V-18M0 18V26M-26 0H-18M18 0H26','#ff3b30',1.6),
+  pgo: line('M-30 0H-5M5 0H30M0 -6V6','#7dff7a',1.1)+line('M-24 -3V3M-16 -3V3M16 -3V3M24 -3V3M-10 14H10M-8 26H8M-6 38H6M0 8V46','#7dff7a',0.8)+line('M-60 55Q-30 30 -10 28M60 55Q30 30 10 28','#7dff7a',0.6),
+  ring: ring(46,'#ff9a1f',2.2)+ring(20,'#ff9a1f',1)+`<circle r="1.6" fill="#ff9a1f"/>`+line('M0 -46V-28M0 28V46M-46 0H-28M28 0H46','#ff9a1f',1.6),
+  arc: line('M-44 -22Q-60 0 -44 22M44 -22Q60 0 44 22','#ffd23f',2.4)+line('M-10 0H-3M3 0H10M0 -10V-3M0 3V10','#ffd23f',1.4)+line('M-18 30Q0 40 18 30','#ffd23f',1.2),
+  web: ring(64,'#5fe6ff',1.4)+ring(42,'#5fe6ff',0.8)+ring(21,'#5fe6ff',0.8)+line('M0 -72V-8M0 8V72M-72 0H-8M8 0H72M-45 -45L-15 -15M15 15L45 45M45 -45L15 -15M-15 15L-45 45','#5fe6ff',0.6)+`<circle r="1.5" fill="#ff3b30"/>`
 };
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
@@ -131,7 +149,7 @@ const UI={
     $('slots').innerHTML=Profile.d.loadout.map((q,i)=>`<button class="opt${i===this.slot?' on':''}" data-slot="${i}">${t('slot')} ${i+1}<br><small>${WEAPONS[q].n[L]}</small></button>`).join('');
     $('wlist').innerHTML=Object.values(WEAPONS).map(q=>`<button class="opt wpn${q.id===id?' on':''}" data-w="${q.id}">${q.num}. ${q.n[L]}</button>`).join('');
     const bar=(k,v)=>`<div class="stat"><span>${t(k)}</span><i><u style="width:${clamp(v,0.06,1)*100}%"></u></i></div>`;
-    $('wstats').innerHTML=`<b>${w.num}. ${w.n[L]}</b>`+bar('dmg',w.dmg*w.pellets/150)+bar('rate',0.055/w.delay)+bar('mag',w.mag/150);
+    $('wstats').innerHTML=`<b>${w.num}. ${w.n[L]}</b><div>${w.sn[L]}</div>`+bar('dmg',w.dmg*w.pellets/150)+bar('rate',0.055/w.delay)+bar('mag',w.mag/150);
     const opts=(obj,key)=>Object.entries(obj).map(([k,v])=>`<button class="opt${Profile.d[key]===k?' on':''}" data-${key}="${k}" ${Profile.level<v.lv?'disabled':''}>${t(k)}${Profile.level<v.lv?`<br><small>${t('locked')} ${v.lv}</small>`:''}</button>`).join('');
     $('skins').innerHTML=opts(SKINS,'skin'); $('fxs').innerHTML=opts(FXCOL,'fx');
   },

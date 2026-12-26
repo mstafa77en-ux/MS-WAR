@@ -15,6 +15,7 @@ const page=file?fs.readFileSync(file):Buffer.from('MS WAR server is running. ind
 const gz=zlib.gzipSync(page);
 const server=http.createServer((req,res)=>{
   if(req.url==='/health'){ res.writeHead(200,{'content-type':'text/plain'}); return res.end('ok '+rooms.size); }
+  if(req.url.split('?')[0]==='/version.json'){ let v='{}'; try{ v=fs.readFileSync(path.join(__dirname,'version.json')); }catch(_){} res.writeHead(200,{'content-type':'application/json','cache-control':'no-cache'}); return res.end(v); }
   const zip=/\bgzip\b/.test(req.headers['accept-encoding']||'');
   res.writeHead(200,Object.assign({'content-type':'text/html; charset=utf-8','cache-control':'no-cache'},zip?{'content-encoding':'gzip'}:{}));
   res.end(zip?gz:page);

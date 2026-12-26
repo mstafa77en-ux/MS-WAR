@@ -112,6 +112,8 @@ const Game={
     canvas.addEventListener('webglcontextlost',e=>e.preventDefault());
     canvas.addEventListener('webglcontextrestored',()=>location.reload());
     requestAnimationFrame(n=>{ this.last=n; this.loop(n); });
+    /* إبلاغ التطبيق أن هذه النسخة اشتغلت (وإلا يرجع للنسخة المدمجة) */
+    try{ console.log('MSWAR boot v'+window.APP_VER+' kept='+(localStorage.getItem('mswar_probe')||'no')); localStorage.setItem('mswar_probe','yes'); if(window.Native) Native.booted(); }catch(_){}
     $('lenter').hidden=false;
     $('loading').addEventListener('click',()=>{ Sound.init(); Sound.play('uiGo'); UI.menu(); UI.fullscreen(); if(Account.d) Net.connect(); else UI.showAccount(); },{once:true});
   }

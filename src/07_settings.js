@@ -1,5 +1,7 @@
 /* ===================== الإعدادات والملف الشخصي (تُحفظ محلياً) واللغة ===================== */
-const Store={ get(k){ try{ return JSON.parse(localStorage.getItem('mswar_'+k)); }catch(_){ return null; } }, set(k,v){ try{ localStorage.setItem('mswar_'+k,JSON.stringify(v)); }catch(_){} } };
+/* داخل التطبيق نحفظ نسخة ثانية في أندرويد حتى لا يضيع الحساب والإعدادات بعد التحديث */
+const Store={ get(k){ try{ let v=localStorage.getItem('mswar_'+k); if(v===null&&window.Native) v=Native.load('mswar_'+k)||null; return JSON.parse(v); }catch(_){ return null; } },
+  set(k,v){ const s=JSON.stringify(v); try{ localStorage.setItem('mswar_'+k,s); }catch(_){} try{ if(window.Native) Native.save('mswar_'+k,s); }catch(_){} } };
 const DEFAULTS={ master:0.8, music:0.5, sfx:0.9, mute:{}, sensX:1, sensY:1, vibrate:true, quality:'low', models:'low', shock:true, shadows:true, echo:true, vol:{}, ver:3, fps:60, btnScale:1, btnAlpha:0.85, lang:'ar', effects:'full', layout:{} };
 const Settings={
   d:null,
