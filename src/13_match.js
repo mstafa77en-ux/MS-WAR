@@ -11,10 +11,11 @@ const Match={
   addBots(red,blue){ const names=BOTNAMES.slice().sort(()=>Math.random()-0.5); let i=0;
     for(const [team,n] of [['red',red],['blue',blue]]) for(let k=0;k<n;k++){ const b=new Bot(names[i++],team); this.bots.push(b); this.actors.push(b); } },
   /* بوتات تتقاتل خلف القائمة الرئيسية */
-  demo(){ this.clear(); this.mode='demo'; World.load('city'); Vehicles.reset('demo'); this.addBots(4,4); this.live=true; },
+  demo(){ this.clear(); this.mode='demo'; World.load(Profile.d.map); Vehicles.reset('demo'); this.addBots(4,4); this.live=true; },
+  rules(){ return {tanks:Profile.d.tanks,jets:Profile.d.jets}; },
   startTDM(choice){
-    this.clear(); this.mode='tdm'; World.load(Profile.d.map==='desert'?'desert':'city'); Vehicles.reset('tdm');
-    const team=choice==='auto'?(Math.random()<0.5?'red':'blue'):choice, size=Profile.d.size;
+    this.clear(); this.mode='tdm'; World.load(Profile.d.map); Vehicles.reset('tdm',this.rules());
+    const team=choice==='auto'?(Math.random()<0.5?'red':'blue'):choice, size=Profile.d.players/2;
     this.limit=Profile.d.limit; this.time=Profile.d.minutes*60; this.sounds=true;
     Object.assign(Player,{team,kills:0,deaths:0,score:0,name:Profile.d.name});
     this.actors.push(Player); this.spawnPlayer();
@@ -23,8 +24,8 @@ const Match={
     Weapons.reset(); this.live=true;
   },
   startConquest(choice){
-    this.clear(); this.mode='conquest'; World.load('desert'); Vehicles.reset('tdm'); Conquest.reset(); Conquest.target=Profile.d.target; this.sounds=true;
-    const team=choice==='auto'?(Math.random()<0.5?'red':'blue'):choice, size=Profile.d.csize;
+    this.clear(); this.mode='conquest'; World.load(Profile.d.map); Vehicles.reset('tdm',this.rules()); Conquest.reset(); Conquest.target=Profile.d.target; this.sounds=true;
+    const team=choice==='auto'?(Math.random()<0.5?'red':'blue'):choice, size=Profile.d.players/2;
     this.limit=Profile.d.target; this.time=0;
     Object.assign(Player,{team,kills:0,deaths:0,score:0,name:Profile.d.name});
     this.actors.push(Player); this.spawnPlayer();
@@ -35,7 +36,7 @@ const Match={
     Object.assign(Player,{team:'red',kills:0,deaths:0,score:0,name:Profile.d.name}); Player.place(-2,20,0); Player.protect=0; Weapons.reset(); },
   /* مباراة أونلاين: اللاعبون الحقيقيون فقط، والسيرفر هو من يقرر الصحة والنقاط والوقت */
   startOnline(m){
-    this.clear(); this.mode='online'; World.load('city'); Vehicles.reset('online'); this.limit=m.limit; this.time=m.time; this.score=m.score||{red:0,blue:0}; this.sounds=true;
+    this.clear(); this.mode='online'; const room=m.room||{}; World.load(room.map||'city'); Vehicles.reset('online',{tanks:room.tanks??6,jets:room.jets??6}); this.limit=m.limit; this.time=m.time; this.score=m.score||{red:0,blue:0}; this.sounds=true;
     Object.assign(Player,{kills:0,deaths:0,score:0,name:Profile.d.name}); this.actors.push(Player);
     Player.place(m.spawn[0],m.spawn[1],Player.team==='red'?-Math.PI/2:Math.PI/2); Weapons.reset(); this.live=true;
     for(const a of Net.others.values()){ Object.assign(a,{stance:'stand',aimY:1.2,alive:true,hp:100,kills:0,deaths:0,score:0,vehicle:null,die:0,net:null,y:-50});

@@ -8,7 +8,7 @@ rules=src[a:b]
 head="""/* ملف مولَّد بواسطة tools/make_worker.py — لا تعدّله يدوياً */
 /* سيرفر MS WAR على Cloudflare: كل الغرف داخل Durable Object واحد */
 function createGame(DB){
-const clients=new Set(), timers=[], MAX_ROOMS=40, MAX_PLAYERS=16, TEAM=8;
+const clients=new Set(), timers=[], MAX_ROOMS=40, MAX_PLAYERS=20, TEAM=10;
 const crypto={randomInt:n=>Math.floor(globalThis.crypto.getRandomValues(new Uint32Array(1))[0]/4294967296*n)};
 /* المؤقتات تعمل فقط حين يوجد لاعبون */
 const jobs=[], every=(fn,ms)=>jobs.push([fn,ms]);

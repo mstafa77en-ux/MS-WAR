@@ -1,22 +1,26 @@
 /* ===================== 4. العالم: الخريطة والتصادم ===================== */
 const World={
-  colliders:[], dynamic:[], targets:[], chunks:[], boxes:[], surfaces:[], HALF:130,
+  colliders:[], dynamic:[], targets:[], chunks:[], boxes:[], surfaces:[], HALF:300,
   build(){
+    const H=this.HALF=300; Object.assign(this,{name:'city',ncs:1.5,NH:150,tcs:3,view:220,fog:[0.68,0.76,0.86],fogK:1,
+      zones:[{id:'A',x:-112,z:66},{id:'B',x:-66,z:-112},{id:'C',x:0,z:0},{id:'D',x:66,z:112},{id:'E',x:112,z:-66}],
+      stations:[{x:-6,z:-6.5},{x:6,z:36}],
+      spawns:{ red:[[-69,-3],[-69,0],[-69,3],[-66,-2],[-66,2],[-69,8],[-69,-8],[-72,4]], blue:[[69,-3],[69,0],[69,3],[66,-2],[66,2],[69,8],[69,-8],[72,-4]] }});
     const g=new Geo(), gd=new Geo(), C=this.colliders;
     const col=(x,y,z,sx,sy,sz)=>this.boxes.push([x,y,z,sx,sy,sz])&&C.push({min:[x-sx/2,y,z-sz/2],max:[x+sx/2,y+sy,z+sz/2]});
     /* كتلة صلبة: x,z المركز و y القاعدة */
     const solid=(x,y,z,sx,sy,sz,c,m=0)=>{ g.box(x,y+sy/2,z,sx,sy,sz,c,m,true); col(x,y,z,sx,sy,sz); };
     const flat=(x,z,sx,sz,c,y,m=3)=>(y<0.1&&m>1&&this.surfaces.push([x-sx/2,x+sx/2,z-sz/2,z+sz/2,y,m]),0)||g.quad([[x-sx/2,y,z+sz/2],[x+sx/2,y,z+sz/2],[x+sx/2,y,z-sz/2],[x-sx/2,y,z-sz/2]],c,m);
     /* الأرض مقسّمة لقطع حتى يبقى الحساب دقيقاً */
-    for(let x=-130;x<130;x+=20) for(let z=-130;z<130;z+=20) flat(x+10,z+10,20,20,[0.55,0.53,0.47],0);
-    C.push({min:[-145,-2,-145],max:[145,0,145]});
+    for(let x=-H;x<H;x+=20) for(let z=-H;z<H;z+=20) flat(x+10,z+10,20,20,[0.55,0.53,0.47],0);
+    C.push({min:[-H-15,-2,-H-15],max:[H+15,0,H+15]});
     /* الطرق والأرصفة والخطوط */
     for(let x=-76;x<76;x+=19) flat(x+9.5,0,19,8,[0.36,0.37,0.4],0.012,7); flat(0,-26,8,44,[0.36,0.37,0.4],0.013,7); flat(0,26,8,44,[0.36,0.37,0.4],0.013,7);
     for(const s of [-1,1]){ for(const h of [-26,26]){ flat(s*4.5,h,1,44,[0.7,0.69,0.66],0.02,4); flat(h,s*4.5,44,1,[0.7,0.69,0.66],0.02,4); } }
     for(let i=-44;i<=44;i+=6) if(Math.abs(i)>5){ flat(i,0,2.6,0.22,[0.95,0.82,0.3],0.03,0); flat(0,i,0.22,2.6,[0.95,0.82,0.3],0.03,0); }
     /* السور الخارجي */
-    for(const s of [-1,1]) for(let i=-117;i<=117;i+=26){ solid(i,0,s*130.5,26,5,1,[0.62,0.45,0.36],2); solid(s*130.5,0,i,1,5,26,[0.62,0.45,0.36],2);
-      g.box(i,5.15,s*130.5,26.2,0.3,1.4,[0.35,0.28,0.27]); g.box(s*130.5,5.15,i,1.4,0.3,26.2,[0.35,0.28,0.27]); }
+    for(const s of [-1,1]) for(let i=-H+13;i<H;i+=26){ solid(i,0,s*(H+0.5),26,5,1,[0.62,0.45,0.36],2); solid(s*(H+0.5),0,i,1,5,26,[0.62,0.45,0.36],2);
+      g.box(i,5.15,s*(H+0.5),26.2,0.3,1.4,[0.35,0.28,0.27]); g.box(s*(H+0.5),5.15,i,1.4,0.3,26.2,[0.35,0.28,0.27]); }
     /* مبنى مغلق بنوافذ وباب */
     const building=this.building=(x,z,w,d,h,c)=>{
       solid(x,0,z,w,h,d,c,2); g.box(x,h+0.2,z,w+0.6,0.4,d+0.6,[0.3,0.31,0.36]); g.box(x,h+0.7,z,w*0.35,0.6,d*0.35,[0.45,0.47,0.52]);
@@ -69,12 +73,14 @@ const World={
     for(const x of [-38,-22,-9,20,38]){ solid(x,0,-5.3,0.22,4.6,0.22,[0.22,0.24,0.3]); g.box(x,4.65,-4.7,0.3,0.16,1.4,[0.22,0.24,0.3]); g.box(x,4.54,-4.2,0.28,0.08,0.4,[1,0.92,0.6],1); }
     this.decor(g,solid,flat);
     this.districts(g,gd,solid,flat,building,crate,barrier);
+    this.outer(g,gd);
     this.finish(g,gd);
 
 
     /* الأهداف التدريبية: الموضع، ثم اتجاه الوجه بالراديان حول y (صفر = نحو الجنوب +z) */
     const T=(x,y,z,yaw=0)=>this.targets.push({x,y,z,yaw,down:0,flash:0,nx:Math.sin(yaw),nz:Math.cos(yaw),r:0.68});
     T(-2,1.5,6); T(3,1.5,-14); T(-29.5,1.5,39); T(-20.5,1.5,39); T(-38,1.5,39); T(-12,1.5,39);
+    for(const [x,z,ax,az,sp] of [[-2,-20,4,0,1.1],[-25,37,6,0,0.8],[20,6,5,0,1.5],[0,40,4,0,1.8]]) this.targets.push({x,y:1.5,z,yaw:0,down:0,flash:0,nx:0,nz:1,r:0.68,move:{x,z,ax,az,sp}});
     T(-40,1.5,-21,Math.PI/2); T(-26,1.5,-31); T(22.5,1.5,-30); T(30,4,35); T(-15,1.5,-40); T(44,1.5,10,-Math.PI/2); T(0,2,-44);
   },
   grid:null,
@@ -92,15 +98,27 @@ const World={
   /* شعاع ضد الجدران والأهداف؛ يعيد أقرب إصابة */
   ray(o,d,max){
     let best=max, target=null, normal=null;
-    for(const b of this.colliders){
-      let t0=0,t1=best,axis=1,miss=false;
+    const test=b=>{
+      let t0=0,t1=best,axis=1;
       for(let i=0;i<3;i++){
-        if(Math.abs(d[i])<1e-8){ if(o[i]<b.min[i]||o[i]>b.max[i]){miss=true;break;} continue; }
+        if(Math.abs(d[i])<1e-8){ if(o[i]<b.min[i]||o[i]>b.max[i]) return; continue; }
         let a=(b.min[i]-o[i])/d[i], c=(b.max[i]-o[i])/d[i]; if(a>c){const s=a;a=c;c=s;}
-        if(a>t0){t0=a;axis=i;} if(c<t1)t1=c; if(t0>t1){miss=true;break;}
+        if(a>t0){t0=a;axis=i;} if(c<t1)t1=c; if(t0>t1) return;
       }
-      if(!miss && t0<best){ best=t0; normal=[0,0,0]; normal[axis]=d[axis]>0?-1:1; target=null; }
+      if(t0<best){ best=t0; normal=[0,0,0]; normal[axis]=d[axis]>0?-1:1; }
+    };
+    /* الأرض */
+    if(d[1]<-1e-8){ const k=Math.max(0,-o[1]/d[1]); if(k<best){ best=k; normal=[0,1,0]; } }
+    /* نمر فقط على خلايا الشبكة التي يقطعها الشعاع */
+    const n=this.GN, G=12, off=this.HALF+14, sx=d[0]>0?1:-1, sz=d[2]>0?1:-1, dx=Math.abs(d[0])<1e-8?1e30:G/Math.abs(d[0]), dz=Math.abs(d[2])<1e-8?1e30:G/Math.abs(d[2]);
+    let cx=Math.floor((o[0]+off)/G), cz=Math.floor((o[2]+off)/G);
+    let mx=dx>=1e30?1e30:((cx+(sx>0?1:0))*G-off-o[0])/d[0], mz=dz>=1e30?1e30:((cz+(sz>0?1:0))*G-off-o[2])/d[2];
+    for(let k=0;k<400;k++){
+      const cell=this.grid[clamp(cz,0,n-1)*n+clamp(cx,0,n-1)]; for(let i=0;i<cell.length;i++) test(cell[i]);
+      const next=Math.min(mx,mz); if(next>best) break;
+      if(mx<mz){ cx+=sx; mx+=dx; } else { cz+=sz; mz+=dz; }
     }
+    if(this.terr){ const k=this.rayTerrain(o,d,best); if(k!==null&&k<best){ best=k; normal=this.normalAt(o[0]+d[0]*k,o[2]+d[2]*k); } }
     for(const t of this.targets){
       if(t.down>0) continue;
       const den=d[0]*t.nx+d[2]*t.nz; if(Math.abs(den)<1e-5) continue;

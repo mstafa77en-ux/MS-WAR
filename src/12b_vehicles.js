@@ -90,20 +90,23 @@ const Vehicles={
 
   /* مواقع البداية: (الفريق، الرقم) — الثالثة من كل نوع فارغة قرب قاعدة الفريق ليركبها اللاعب */
   TANK_AT:[[-105,48],[-105,-52],[-90,12]], JET_AT:[[-118,32],[-118,8],[-112,-18]],
-  reset(mode){
-    this.mode=mode; World.dynamic=[]; const at=World.veh||{tank:this.TANK_AT,jet:this.JET_AT}; this.tanks=[]; this.jets=[]; const online=mode==='online';
+  reset(mode,rules){
+    const R=Object.assign({tanks:6,jets:6},rules); this.mode=mode; World.dynamic=[]; const at=World.veh||{tank:this.TANK_AT,jet:this.JET_AT}; this.tanks=[]; this.jets=[]; const online=mode==='online';
     for(const team of ['red','blue']){ const m=team==='red'?1:-1, yaw=team==='red'?-Math.PI/2:Math.PI/2;
       for(let i=0;i<3;i++){
         const [tx,tz]=at.tank[i], parked=online||i===2;
         this.tanks.push(this.make('tank',team,i,tx*m,tz,yaw,parked&&mode!=='demo'));
         const [jx,jz]=at.jet[i];
         this.jets.push(this.make('jet',team,i,jx*m,jz,yaw,parked&&mode!=='demo'));
+        /* ما زاد على العدد المختار يُشال من المباراة (الأرقام تبقى ثابتة للأونلاين) */
+        for(const [v,n] of [[this.tanks[this.tanks.length-1],R.tanks],[this.jets[this.jets.length-1],R.jets]]) if([1,2,0][i]>=n) v.off=v.stored=v.dead=true; /* العدد القليل: أول مركبة هي الفارغة حتى اللاعب يلگاها */
       } }
     /* مخزن مربع الظهور: ثلاث دبابات وثلاث طائرات لكل فريق، بأرقام ثابتة 12-23 */
     const pool=[];
-    if(mode!=='demo') for(const team of ['red','blue']) for(const kind of ['tank','jet']) for(let i=0;i<3;i++){ const v=this.make(kind,team,i+3,0,0,0,true); v.stored=v.dead=true; pool.push(v); }
+    if(mode!=='demo') for(const team of ['red','blue']) for(const kind of ['tank','jet']) for(let i=0;i<3;i++){ const v=this.make(kind,team,i+3,0,0,0,true); v.stored=v.dead=true; v.off=i+3>=(kind==='tank'?R.tanks:R.jets); pool.push(v); }
     this.all=[...this.tanks,...this.jets,...pool]; this.all.forEach((v,i)=>v.id=i);
-    for(const v of this.tanks){ this.placeBoxes(v); World.dynamic.push(...v.boxes); }
+    for(const v of this.tanks){ v.y=World.height(v.x,v.z); if(v.stored) continue; this.placeBoxes(v); World.dynamic.push(...v.boxes); }
+    for(const v of this.jets) if(!v.stored&&v.empty) v.y=World.height(v.x,v.z)+1.75;
     for(const v of pool) (v.kind==='tank'?this.tanks:this.jets).push(v);
     Pad.reset();
     this.near=null;
@@ -119,7 +122,7 @@ const Vehicles={
   },
   placeBoxes(t){
     const fx=-Math.sin(t.yaw), fz=-Math.cos(t.yaw);
-    t.boxes.forEach((b,i)=>{ const o=(i-1)*2.1, x=t.x+fx*o, z=t.z+fz*o; b.min[0]=x-1.75; b.max[0]=x+1.75; b.min[1]=0; b.max[1]=2.5; b.min[2]=z-1.75; b.max[2]=z+1.75; });
+    t.boxes.forEach((b,i)=>{ const o=(i-1)*2.1, x=t.x+fx*o, z=t.z+fz*o; b.min[0]=x-1.75; b.max[0]=x+1.75; b.min[1]=World.height(x,z); b.max[1]=b.min[1]+2.5; b.min[2]=z-1.75; b.max[2]=z+1.75; });
   },
 
   /* ---------- الإصابة والدمار ---------- */
@@ -173,14 +176,14 @@ const Vehicles={
   exitSpot(v){
     const rx=Math.cos(v.yaw), rz=-Math.sin(v.yaw), h=Player.half;
     for(const d of [3.2,4.4,6,8]) for(const [ax,az] of [[rx,rz],[-rx,-rz],[-rz,rx],[rz,-rx]]){
-      const x=v.x+ax*d, z=v.z+az*d; if(Math.abs(x)<World.HALF-2&&Math.abs(z)<World.HALF-2&&!World.hitsBox(x-h,0.05,z-h,x+h,1.8,z+h)) return [x,z]; }
+      const x=v.x+ax*d, z=v.z+az*d; if(Math.abs(x)<World.HALF-2&&Math.abs(z)<World.HALF-2&&!World.hitsBox(x-h,World.height(x,z)+0.05,z-h,x+h,World.height(x,z)+1.8,z+h)) return [x,z]; }
     return null;
   },
   requestExit(){ if(Player.vehicle) this.leave(false); },
   /* أرض فارغة تحت الطائرة مباشرة، أو أقرب مكان لها */
   groundSpot(x0,z0){
     const h=Player.half, E=World.HALF-2; x0=clamp(x0,-E,E); z0=clamp(z0,-E,E);
-    for(let d=0;d<30;d+=1) for(let k=0;k<(d?12:1);k++){ const x=clamp(x0+Math.cos(k*0.524)*d,-E,E), z=clamp(z0+Math.sin(k*0.524)*d,-E,E); if(!World.hitsBox(x-h,0.05,z-h,x+h,1.8,z+h)) return [x,z]; }
+    for(let d=0;d<30;d+=1) for(let k=0;k<(d?12:1);k++){ const x=clamp(x0+Math.cos(k*0.524)*d,-E,E), z=clamp(z0+Math.sin(k*0.524)*d,-E,E); if(!World.hitsBox(x-h,World.height(x,z)+0.05,z-h,x+h,World.height(x,z)+1.8,z+h)) return [x,z]; }
     return null;
   },
   leave(destroyed){
@@ -190,7 +193,7 @@ const Vehicles={
     /* الطائرة المتروكة في الجو ترجع وتهبط وحدها */
     if(air&&!v.dead) v.state='return';
     Player.vehicle=null; v.driver=null; v.v=0; v.empty=true;
-    Object.assign(Player,{x:spot[0],y:0.001,z:spot[1],vx:0,vy:0,vz:0,ground:true,pitch:0,yaw:v.yaw});
+    Object.assign(Player,{x:spot[0],y:World.height(spot[0],spot[1])+0.001,z:spot[1],vx:0,vy:0,vz:0,ground:true,pitch:0,yaw:v.yaw});
     if(destroyed) Player.hp=Math.max(1,Math.min(Player.hp,35));
     Input.resetToggles(); this.hudMode(null);
     if(Match.mode==='online') Net.send({t:'leaveVeh',v:v.id});
@@ -219,6 +222,7 @@ const Vehicles={
       else if(!v.empty&&Match.mode!=='training'&&Match.mode!=='online') v.kind==='tank'?this.aiTank(v,dt):this.aiJet(v,dt);
       else v.v=0;
       if(v.kind==='tank'){
+        v.y=World.height(v.x,v.z);
         this.placeBoxes(v);
         if(puff&&Math.abs(v.v)>1&&Settings.d.effects!=='off'&&Math.hypot(v.x-Player.x,v.z-Player.z)<60){ const s=Math.random()<0.5?-1.5:1.5, fx=-Math.sin(v.yaw), fz=-Math.cos(v.yaw);
           FX.smoke([v.x-fx*3-fz*s,0.2,v.z-fz*3+fx*s],0.35,1.1,[0.62,0.55,0.44]); }
@@ -238,9 +242,9 @@ const Vehicles={
   },
   updateWreck(v,dt,puff){
     v.deadT+=dt;
-    if(v.state==='falling'){ v.speed=approach(v.speed,8,14,dt); const E=World.HALF-4; v.x=clamp(v.x-Math.sin(v.yaw)*v.speed*dt,-E,E); v.z=clamp(v.z-Math.cos(v.yaw)*v.speed*dt,-E,E); v.y-=18*dt; v.roll+=dt*2.4; v.pitch=-0.4;
+    if(v.state==='falling'){ v.speed=approach(v.speed,8,14,dt); const E=World.HALF-4; v.x=clamp(v.x-Math.sin(v.yaw)*v.speed*dt,-E,E); v.z=clamp(v.z-Math.cos(v.yaw)*v.speed*dt,-E,E); v.y-=18*dt; v.roll+=dt*2.4; v.pitch=-0.4; const gy=World.height(v.x,v.z);
       if(puff) FX.smoke([v.x,v.y,v.z],0.8,2,[0.15,0.14,0.13]);
-      if(v.y<=1){ v.y=1; v.state='wreck'; v.pitch=-0.08; v.roll=0.25; v.speed=0; Boom.at([v.x,1.5,v.z],7,{big:true}); } }
+      if(v.y<=gy+1){ v.y=gy+1; v.state='wreck'; v.pitch=-0.08; v.roll=0.25; v.speed=0; Boom.at([v.x,gy+1.5,v.z],7,{big:true}); } }
     else if(puff&&Math.hypot(v.x-Player.x,v.z-Player.z)<90){
       FX.smoke([v.x+(Math.random()-0.5),v.y+2.2,v.z+(Math.random()-0.5)],0.6,2.8,[0.14,0.13,0.12]);
       if(v.deadT<25&&Math.random()<0.6) FX.fire([v.x+(Math.random()-0.5)*2,v.y+1.6,v.z+(Math.random()-0.5)*2],0.6,0.35); }
@@ -257,7 +261,9 @@ const Vehicles={
   },
   clearAt(t,x,z,yaw){
     const fx=-Math.sin(yaw), fz=-Math.cos(yaw);
-    for(const o of [-2,0,2]){ const cx=x+fx*o, cz=z+fz*o; if(Math.abs(cx)>World.HALF-1.7||Math.abs(cz)>World.HALF-1.7||World.hitsBox(cx-1.6,0.45,cz-1.6,cx+1.6,2.2,cz+1.6,t)) return false; }
+    for(const o of [-2,0,2]){ const cx=x+fx*o, cz=z+fz*o; if(Math.abs(cx)>World.HALF-1.7||Math.abs(cz)>World.HALF-1.7||World.hitsBox(cx-1.6,World.height(cx,cz)+0.45,cz-1.6,cx+1.6,World.height(cx,cz)+2.2,cz+1.6,t)) return false; }
+    /* الدبابة لا تتسلق المنحدرات الشديدة */
+    if(World.terr){ const h=World.height(x+fx*2.5,z+fz*2.5), b=World.height(x-fx*2.5,z-fz*2.5); if(Math.abs(h-b)>3.6&&Math.max(h,b)>World.height(t.x,t.z)+1) return false; }
     return true;
   },
   /* تحريك الدبابة: throttle من -1 إلى 1 ، turn موجب = يمين */
@@ -270,7 +276,7 @@ const Vehicles={
   },
   muzzleOf(v,dir){
     if(v.kind==='jet') return [v.x+dir[0]*7.2,v.y+dir[1]*7.2-0.3,v.z+dir[2]*7.2];
-    const h=Math.hypot(dir[0],dir[2])||1; return [v.x+dir[0]/h*6.2,2.08+dir[1]*3,v.z+dir[2]/h*6.2];
+    const h=Math.hypot(dir[0],dir[2])||1; return [v.x+dir[0]/h*6.2,v.y+2.08+dir[1]*3,v.z+dir[2]/h*6.2];
   },
   fire(v,w,dir,owner,homing){
     const from=this.muzzleOf(v,dir), err=w===this.MG?0.012:0.004, d=dir.map(q=>q+(Math.random()-0.5)*err*2);
@@ -296,14 +302,14 @@ const Vehicles={
     const [ax,ay]=Input.axis();
     this.moveTank(t,ay,ax*(ay<-0.2?-1:1),dt);
     const rel=Math.atan2(Math.sin(Player.yaw-t.yaw-t.turret),Math.cos(Player.yaw-t.yaw-t.turret)); t.turret+=clamp(rel,-2.2*dt,2.2*dt);
-    Player.x=t.x; Player.z=t.z; Player.y=0;
+    Player.x=t.x; Player.z=t.z; Player.y=World.height(t.x,t.z);
     this.playerFire(t);
   },
   /* اتجاه الإطلاق: نحو ما يقع تحت علامة التصويب */
   aimDir(v){
     const c=this.camera(v), f=forward(c.yaw,c.pitch), o=[c.x,c.y,c.z], skip=Math.hypot(v.x-c.x,v.y+1.5-c.y,v.z-c.z)+3, o2=[o[0]+f[0]*skip,o[1]+f[1]*skip,o[2]+f[2]*skip];
     const hit=Combat.ray(o2,f,220,Player), p=hit?hit.point:[o2[0]+f[0]*220,o2[1]+f[1]*220,o2[2]+f[2]*220];
-    const from=[v.x,v.kind==='tank'?2.1:v.y,v.z], d=[p[0]-from[0],p[1]-from[1],p[2]-from[2]], l=Math.hypot(...d)||1;
+    const from=[v.x,v.kind==='tank'?v.y+2.1:v.y,v.z], d=[p[0]-from[0],p[1]-from[1],p[2]-from[2]], l=Math.hypot(...d)||1;
     if(v.kind==='tank'){ const yaw=v.yaw+v.turret, el=clamp(Math.asin(d[1]/l),-0.14,0.45), rel=Math.atan2(-d[0],-d[2])-yaw; const use=Math.abs(Math.atan2(Math.sin(rel),Math.cos(rel)))<0.12?yaw+rel:yaw; return forward(use,el); }
     return d.map(q=>q/l);
   },
@@ -318,6 +324,7 @@ const Vehicles={
     j.pitch=approach(j.pitch,climb*0.5,1.4,dt); j.roll=approach(j.roll,-turn*0.75,2.4,dt);
     j.x+=-Math.sin(j.yaw)*Math.cos(j.pitch)*j.speed*dt; j.z+=-Math.cos(j.yaw)*Math.cos(j.pitch)*j.speed*dt;
     j.y+=Math.sin(j.pitch)*j.speed*dt;
+    minY+=World.height(j.x,j.z);
     if(j.y<minY){ j.y=approach(j.y,minY,12,dt); if(j.pitch<0) j.pitch=0; }
     if(j.y>85){ j.y=85; if(j.pitch>0) j.pitch=0; }
   },
@@ -350,7 +357,7 @@ const Vehicles={
       let d=Math.hypot(q.x-v.x,q.z-v.z); if(q.kind!==v.kind) d+=v.kind==='tank'?160:120; if(q===v.target) d-=25; if(d<bd){ bd=d; best=q; } }
     return best;
   },
-  sees(v,q){ const o=[v.x,v.kind==='tank'?2.3:v.y,v.z], d=[q.x-o[0],(q.kind==='tank'?1.6:q.y)-o[1],q.z-o[2]], l=Math.hypot(...d); const h=World.ray(o,d.map(x=>x/l),l-3); return !h||!!h.target; },
+  sees(v,q){ const o=[v.x,v.kind==='tank'?v.y+2.3:v.y,v.z], d=[q.x-o[0],(q.kind==='tank'?q.y+1.6:q.y)-o[1],q.z-o[2]], l=Math.hypot(...d); const h=World.ray(o,d.map(x=>x/l),l-3); return !h||!!h.target; },
   aiTank(t,dt){
     t.think-=dt;
     if(t.think<=0){ t.think=0.5+Math.random()*0.4; t.target=this.pick(t); const q=t.target;
@@ -369,7 +376,7 @@ const Vehicles={
       const dx=q.x-t.x, dz=q.z-t.z, l=Math.hypot(dx,dz), want=Math.atan2(-dx,-dz)-t.yaw, d=Math.atan2(Math.sin(want-t.turret),Math.cos(want-t.turret));
       t.turret+=clamp(d,-1.4*dt,1.4*dt);
       if(t.los&&Math.abs(d)<0.06&&Match.live){
-        const el=Math.atan2((q.kind==='tank'?1.5:q.y)-2.1,l), lead=q.kind==='jet'?l/190:0, v=q.vel||[0,0,0];
+        const el=Math.atan2((q.kind==='tank'?q.y+1.5:q.y)-t.y-2.1,l), lead=q.kind==='jet'?l/190:0, v=q.vel||[0,0,0];
         const ax=dx+v[0]*lead, az=dz+v[2]*lead, miss=0.025;
         const dir=forward(Math.atan2(-ax,-az)+(Math.random()-0.5)*miss*2,el+(Math.random()-0.5)*miss);
         if(q.kind==='tank'){ if(t.rcool<=0){ t.rcool=4+Math.random()*2; this.fire(t,this.ROCKET,dir,t); } }
@@ -410,8 +417,8 @@ const Vehicles={
   camera(v){
     const tank=v.kind==='tank';
     const yaw=tank?Player.yaw:v.yaw+this.look[0], pitch=tank?Player.pitch:v.pitch*0.8+this.look[1];
-    const dist=tank?10:17, f=forward(yaw,pitch), o=[v.x,tank?3.6:v.y+3.4,v.z];
-    let p=[o[0]-f[0]*dist,o[1]-f[1]*dist+(tank?1:1.2),o[2]-f[2]*dist]; if(p[1]<0.8) p[1]=0.8;
+    const dist=tank?10:17, f=forward(yaw,pitch), o=[v.x,tank?v.y+3.6:v.y+3.4,v.z];
+    let p=[o[0]-f[0]*dist,o[1]-f[1]*dist+(tank?1:1.2),o[2]-f[2]*dist]; const floor=World.height(p[0],p[2])+0.8; if(p[1]<floor) p[1]=floor;
     const d=[p[0]-o[0],p[1]-o[1],p[2]-o[2]], l=Math.hypot(...d)||1, h=World.ray(o,d.map(q=>q/l),l);
     if(h){ const k=Math.max(2.5,h.t-0.4)/l; p=[o[0]+d[0]*k,o[1]+d[1]*k,o[2]+d[2]*k]; }
     const sh=Player.shake;
@@ -423,20 +430,21 @@ const Vehicles={
       if(t.stored) continue;
       const d=Math.hypot(t.x-cam.x,t.z-cam.z); if(d>230) continue;
       const P=this.parts[t.team], dark=t.dead?-0.72:(t.flash||0);
-      const root=M.chain(M.t(t.x,0,t.z),M.ry(t.yaw)), body=M.mul(root,M.t(0,t.dead?-0.12:Math.sin(t.phase*4)*0.012*(Math.abs(t.v)>0.5),0));
+      const fx=-Math.sin(t.yaw)*2.5, fz=-Math.cos(t.yaw)*2.5, tilt=World.terr?Math.atan2(World.height(t.x+fx,t.z+fz)-World.height(t.x-fx,t.z-fz),5):0;
+      const root=M.chain(M.t(t.x,t.y,t.z),M.ry(t.yaw),M.rx(tilt)), body=M.mul(root,M.t(0,t.dead?-0.12:Math.sin(t.phase*4)*0.012*(Math.abs(t.v)>0.5),0));
       const tur=t.dead?M.chain(body,M.t(0.25,1.55,0.5),M.ry(t.turret+0.5),M.rz(0.2),M.rx(-0.08)):M.chain(body,M.t(0,1.68,0.2),M.ry(t.turret));
       draw(this.tracks[Math.floor(Math.abs(t.phase)*30)&3],root,1,t.dead?-0.6:0); draw(P.hull,body,1,dark); draw(P.turret,tur,1,dark);
       if(d<limit){ draw(P.hullD,body,1,dark); draw(P.turretD,tur,1,dark); }
-      if(shadows){ blend(true); draw(this.soft,M.chain(M.t(t.x-0.7,0.05,t.z-0.6),M.ry(t.yaw),M.s(2.7,1,4.6)),0.62); blend(false); }
+      if(shadows){ blend(true); draw(this.soft,M.chain(M.t(t.x-0.7,t.y+0.05,t.z-0.6),M.ry(t.yaw),M.s(2.7,1,4.6)),0.62); blend(false); }
     }
     for(const j of this.jets){
       if(j.stored) continue;
       if(Math.hypot(j.x-cam.x,j.z-cam.z)>330) continue;
       const J=this.jetMesh[j.team], m=M.chain(M.t(j.x,j.y,j.z),M.ry(j.yaw),M.rx(j.pitch),M.rz(j.roll));
       draw(J.body,m,1,j.dead?-0.72:(j.flash||0));
-      if(j.state==='parked') for(const [a,b] of [[0,-3.5],[-1.4,1.5],[1.4,1.5]]){ const c=Math.cos(j.yaw), s=Math.sin(j.yaw); draw(this.gear,M.t(j.x+a*c+b*s,0,j.z-a*s+b*c)); }
+      if(j.state==='parked') for(const [a,b] of [[0,-3.5],[-1.4,1.5],[1.4,1.5]]){ const c=Math.cos(j.yaw), s=Math.sin(j.yaw); draw(this.gear,M.t(j.x+a*c+b*s,j.y-1.75,j.z-a*s+b*c)); }
       else if(!j.dead){ blend(true,true); draw(J.flame,m,0.75+Math.random()*0.25); blend(false); }
-      if(shadows&&Math.abs(j.x)<128&&Math.abs(j.z)<128){ blend(true); draw(this.soft,M.chain(M.t(j.x-(j.y-1.75)*0.9,0.07,j.z-(j.y-1.75)*0.8),M.ry(j.yaw),M.s(4.2,1,6.2)),0.35); blend(false); }
+      if(shadows&&Math.abs(j.x)<128&&Math.abs(j.z)<128&&!World.terr){ blend(true); draw(this.soft,M.chain(M.t(j.x-(j.y-1.75)*0.9,0.07,j.z-(j.y-1.75)*0.8),M.ry(j.yaw),M.s(4.2,1,6.2)),0.35); blend(false); }
     }
   },
   /* آثار التكاثف خلف الطائرات */

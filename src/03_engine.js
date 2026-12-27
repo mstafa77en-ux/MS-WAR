@@ -216,11 +216,12 @@ const blend=(on,additive)=>{ if(on){ gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_AL
 /* ===================== خريطة ظل الشمس (للمتوسطة والعالية) ===================== */
 const SunMap={
   prog:null, L:null,
-  build(size){
+  R:110,
+  build(size,cx=0,cz=0){
     if(!this.prog){ this.prog=program('attribute vec3 p; uniform mat4 uL; void main(){ gl_Position=uL*vec4(p,1.0); }',
       'precision highp float; void main(){ vec3 e=fract(gl_FragCoord.z*vec3(1.0,255.0,65025.0)); gl_FragColor=vec4(e-e.yzz*vec3(1.0/255.0,1.0/255.0,0.0),1.0); }',['p']); this.L=gl.getUniformLocation(this.prog,'uL'); }
-    const S=World.sun, R=norm([S[2],0,-S[0]]), V=[S[1]*R[2]-S[2]*R[1],S[2]*R[0]-S[0]*R[2],S[0]*R[1]-S[1]*R[0]], r=World.HALF*1.45;
-    const m=new Float32Array([R[0]/r,V[0]/r,-S[0]/r,0, R[1]/r,V[1]/r,-S[1]/r,0, R[2]/r,V[2]/r,-S[2]/r,0, 0,0,0,1]);
+    const S=World.sun, R=norm([S[2],0,-S[0]]), V=[S[1]*R[2]-S[2]*R[1],S[2]*R[0]-S[0]*R[2],S[0]*R[1]-S[1]*R[0]], r=Math.min(World.HALF*1.45,this.R), ox=-(R[0]*cx+R[2]*cz)/r, oy=-(V[0]*cx+V[2]*cz)/r, oz=(S[0]*cx+S[2]*cz)/r;
+    const m=new Float32Array([R[0]/r,V[0]/r,-S[0]/r,0, R[1]/r,V[1]/r,-S[1]/r,0, R[2]/r,V[2]/r,-S[2]/r,0, ox,oy,oz,1]);
     const tex=gl.createTexture(); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D,tex);
     gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,size,size,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
     for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.NEAREST],[gl.TEXTURE_MAG_FILTER,gl.NEAREST],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D,k,v);
@@ -233,12 +234,12 @@ const SunMap={
       gl.viewport(0,0,size,size); gl.clearColor(1,1,1,1); gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST);
       gl.useProgram(this.prog); gl.uniformMatrix4fv(this.L,false,m); for(const i of [1,2,3]) gl.disableVertexAttribArray(i); gl.enableVertexAttribArray(0);
       const b=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,b);
-      for(const c of World.chunks){ if(c.far) continue; gl.bufferData(gl.ARRAY_BUFFER,c.data,gl.STREAM_DRAW); gl.vertexAttribPointer(0,3,gl.FLOAT,false,40,0); gl.drawArrays(gl.TRIANGLES,0,c.data.length/10); }
+      for(const c of World.chunks){ if(c.far||Math.max(c.min[0]-cx,cx-c.max[0])>r||Math.max(c.min[2]-cz,cz-c.max[2])>r) continue; gl.bufferData(gl.ARRAY_BUFFER,c.data,gl.STREAM_DRAW); gl.vertexAttribPointer(0,3,gl.FLOAT,false,40,0); gl.drawArrays(gl.TRIANGLES,0,c.data.length/10); }
       gl.deleteBuffer(b);
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER,null); gl.deleteFramebuffer(fb); gl.deleteRenderbuffer(rb);
-    return {size,tex,m,ok};
+    return {size,tex,m,ok,cx,cz};
   },
   /* تُبنى مرة لكل خريطة وحجم ثم تبقى محفوظة */
-  get(size){ const s=World.smap; if(s&&s.size===size) return s; if(s) gl.deleteTexture(s.tex); return World.smap=this.build(size); }
+  get(size,x=0,z=0){ const s=World.smap; if(s&&s.size===size&&Math.hypot(x-s.cx,z-s.cz)<35) return s; if(s) gl.deleteTexture(s.tex); return World.smap=this.build(size,x,z); }
 };

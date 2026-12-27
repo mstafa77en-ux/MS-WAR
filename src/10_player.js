@@ -3,7 +3,7 @@ const Player={
   vehicle:null, bandages:3, vehicleKills:0, name:'', team:'red', hp:100, alive:true, kills:0, deaths:0, score:0, protect:0, respawn:0, hurtT:9, isPlayer:true,
   x:-2, y:0, z:20, vx:0, vy:0, vz:0, yaw:0, pitch:0, ground:true, moving:0, running:false, aim:0,
   stance:'stand', prevStance:'stand', aimY:1.2, bob:0, land:0, landV:0, stepOff:0, shake:0, half:0.36, height:1.75, eye:1.6,
-  place(x,z,yaw){ this.vehicle=null; Object.assign(this,{x,y:0.001,z,yaw,pitch:0,vx:0,vy:0,vz:0,ground:true,land:0,landV:0,stepOff:0,shake:0,aim:0,hp:100,alive:true,hurtT:9}); Stance.reset(); },
+  place(x,z,yaw){ this.vehicle=null; Object.assign(this,{x,y:World.height(x,z)+0.001,z,yaw,pitch:0,vx:0,vy:0,vz:0,ground:true,land:0,landV:0,stepOff:0,shake:0,aim:0,hp:100,alive:true,hurtT:9}); Stance.reset(); },
   free(x,y,z){ const h=this.half; return !World.hitsBox(x-h,y,z-h,x+h,y+this.height,z+h); },
   moveAxis(k,d){
     if(!d) return;
@@ -25,7 +25,7 @@ const Player={
     this.eye=approach(this.eye,STANCE[this.stance].eye,12,dt);
     const w=Weapons.cfg, wantAim=this.alive&&Input.aim&&!Weapons.reloading&&!Weapons.swapping;
     this.aim=clamp(this.aim+(wantAim?dt:-dt)*7,0,1);
-    const sens=CONFIG.lookSpeed/lerp(1,w.zoom,this.aim);
+    const sens=CONFIG.lookSpeed/lerp(1,Optics.zoom(w),this.aim);
     if(this.alive){ this.yaw-=Input.lookX*sens*Settings.d.sensX; this.pitch=clamp(this.pitch-Input.lookY*sens*Settings.d.sensY,-1.45,1.45); }
     this.lastLook=[Input.lookX,Input.lookY]; Input.lookX=Input.lookY=0;
     let [ax,ay]=Input.axis(); if(!this.alive){ ax=ay=0; }
@@ -33,12 +33,19 @@ const Player={
     const sp=(this.running?CONFIG.runSpeed:CONFIG.walkSpeed)*(w.slow||1)*STANCE[this.stance].speed*lerp(1,0.6,this.aim), s=Math.sin(this.yaw), c=Math.cos(this.yaw);
     const rate=this.ground?14:4;
     this.vx=approach(this.vx,(-s*ay+c*ax)*sp,rate,dt); this.vz=approach(this.vz,(-c*ay-s*ax)*sp,rate,dt);
+    const px=this.x, pz=this.z, ph=World.height(px,pz);
     this.moveAxis('x',this.vx*dt); this.moveAxis('z',this.vz*dt);
+    if(World.terr){ let h=World.height(this.x,this.z); const run=Math.hypot(this.x-px,this.z-pz);
+      /* منحدر أشد من قدرة اللاعب يوقفه */
+      if(h>this.y&&run>1e-4&&(h-ph)/run>1.25){ this.x=px; this.z=pz; h=ph; }
+      if(h>this.y){ this.y=h+0.001; if(!this.ground){ this.ground=true; this.vy=0; } }
+      else if(this.ground&&this.vy<=0&&this.y-h<0.6&&this.y-ph<0.05&&this.free(this.x,h+0.001,this.z)) this.y=h+0.001; }
     if(Input.jump&&this.ground&&this.alive){ this.vy=CONFIG.jumpSpeed; this.ground=false; Sound.play('jump'); this.landV+=0.5; }
     this.vy-=CONFIG.gravity*dt;
     const ny=this.y+this.vy*dt, h=this.half;
-    const b=World.hitsBox(this.x-h,ny,this.z-h,this.x+h,ny+this.height,this.z+h);
-    if(!b){ this.y=ny; this.ground=false; }
+    const b=World.hitsBox(this.x-h,ny,this.z-h,this.x+h,ny+this.height,this.z+h), gy=World.height(this.x,this.z);
+    if(!b&&World.terr&&ny<=gy){ if(!this.ground&&this.vy<-3){ this.landV+=this.vy*0.22; Sound.play('land'); } this.y=gy+0.001; this.ground=true; this.vy=0; }
+    else if(!b){ this.y=ny; this.ground=false; }
     else if(this.vy<0){ const impact=-this.vy; this.y=b.max[1]; if(!this.ground&&impact>3){ this.landV-=impact*0.22; Sound.play('land'); } this.ground=true; this.vy=0; }
     else this.vy=0;
     /* شبكة أمان: لا يمكن السقوط خارج الخريطة */

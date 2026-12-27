@@ -28,8 +28,6 @@ const Textures={
 };
 Object.assign(World,{
   /* تفاصيل تزيد واقعية المدينة: سيارات، براميل، حاويات قمامة، أزقة، محطات إسعاف */
-  stations:[{x:-6,z:-6.5},{x:6,z:36}],
-  spawns:{ red:[[-69,-3],[-69,0],[-69,3],[-66,-2],[-66,2],[-69,8],[-69,-8],[-72,4]], blue:[[69,-3],[69,0],[69,3],[66,-2],[66,2],[69,8],[69,-8],[72,-4]] },
   decor(g,solid,flat){
     const car=(x,z,c,alongX=true)=>{
       const w=alongX?3.8:1.8, d=alongX?1.8:3.8;
@@ -59,7 +57,7 @@ Object.assign(World,{
   /* ظلال ناعمة: تُرسم مرة واحدة على خريطة ضوء من الأعلى ثم تُموَّه */
   lightmap:null,
   buildShadows(){
-    const N=1024, H=this.HALF, k=N/(2*H), out=document.createElement('canvas'); out.width=out.height=N; const o=out.getContext('2d'), sun=this.sun;
+    const N=1024, H=this.HALF, k=N/(2*H), soft=v=>Math.max(1,Math.round(k*v)), out=document.createElement('canvas'); out.width=out.height=N; const o=out.getContext('2d'), sun=this.sun;
     /* نرسم الأشكال أولاً ثم نموّه الطبقة كلها مرة واحدة: أسرع بكثير على الخرائط الكبيرة */
     const c=document.createElement('canvas'); c.width=c.height=N; const x=c.getContext('2d');
     const stamp=blur=>{ if('filter' in o) o.filter=`blur(${blur}px)`; o.drawImage(c,0,0); o.filter='none'; x.clearRect(0,0,N,N); };
@@ -75,11 +73,11 @@ Object.assign(World,{
       const hull=half(pts).concat(half(pts.slice().reverse()));
       x.beginPath(); hull.forEach((p,i)=>{ const q=P(...p); i?x.lineTo(...q):x.moveTo(...q); }); x.fill();
     }
-    stamp(5);
+    stamp(soft(1.3));
     /* عتمة التلامس حول قواعد المباني */
     x.fillStyle='rgb(150,150,150)';
     for(const [bx,y,bz,sx,sy,sz] of this.boxes) if(y<0.5&&y+sy>0.5){ const [a,b]=P(bx-sx/2-0.45,bz-sz/2-0.45); x.fillRect(a,b,(sx+0.9)*k,(sz+0.9)*k); }
-    stamp(this.view?3:9);
+    stamp(soft(1.1));
     const t=this.lightmap=gl.createTexture(); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D,t);
     gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,out); gl.generateMipmap(gl.TEXTURE_2D); gl.activeTexture(gl.TEXTURE0);
   },
@@ -87,8 +85,8 @@ Object.assign(World,{
   /* شبكة تنقّل للبوتات (خلية لكل متر) مع بحث A* */
   nav:null,
   buildNav(){
-    const cs=this.ncs, H=this.NH, n=this.navN=Math.round(2*H/cs), a=new Uint8Array(n*n), y0=this.name==='desert'?0.1:0.45;
-    for(let j=0;j<n;j++) for(let i=0;i<n;i++){ const x=(i+0.5)*cs-H, z=(j+0.5)*cs-H; a[j*n+i]=this.hitsBox(x-0.42,y0,z-0.42,x+0.42,1.7,z+0.42)?1:0; }
+    const cs=this.ncs, H=this.NH, n=this.navN=Math.round(2*H/cs), a=new Uint8Array(n*n), y0=this.name==='city'?0.45:0.1;
+    for(let j=0;j<n;j++) for(let i=0;i<n;i++){ const x=(i+0.5)*cs-H, z=(j+0.5)*cs-H; a[j*n+i]=this.height(x,z)>5||this.hitsBox(x-0.42,y0,z-0.42,x+0.42,1.7,z+0.42)?1:0; }
     this.nav=a;
   },
   cell(x,z){ const cs=this.ncs, H=this.NH, n=Math.round(2*H/cs); return clamp(Math.floor((z+H)/cs),0,n-1)*n+clamp(Math.floor((x+H)/cs),0,n-1); },

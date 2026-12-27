@@ -13,14 +13,18 @@ const Settings={
 };
 const Profile={
   d:null,
-  load(){ this.d=Object.assign({name:'لاعب',xp:0,loadout:['ak','shotgun','rpg'],skin:'steel',fx:'std',wins:0,kills:0,size:4,limit:25,minutes:5,map:'city',csize:6,target:300},Store.get('profile')||{});
+  load(){ this.d=Object.assign({name:'لاعب',xp:0,loadout:['ak','shotgun','rpg'],skin:'steel',fx:'std',wins:0,kills:0,size:4,limit:25,minutes:5,map:'city',mode:'tdm',tanks:6,jets:6,att:{},csize:6,target:300},Store.get('profile')||{});
     if(!this.d.v8){ this.d.v8=1; this.d.size=8; }
+    if(!this.d.players) this.d.players=Math.min(20,Math.max(2,this.d.size*2||16));
     this.d.loadout=this.d.loadout.filter(id=>WEAPONS[id]); if(this.d.loadout.length!==3) this.d.loadout=DEFAULT_LOADOUT.slice(); if(this.d.arsenal!==2){ this.d.arsenal=2; this.d.skin='steel'; } },
   save(){ Store.set('profile',this.d); },
   get level(){ return 1+Math.floor(this.d.xp/500); },
   addXP(n){ this.d.xp+=n; this.save(); }
 };
 const STR={
+  play:['العب (ضد بوتات)','Play (vs bots)'], quickm:['مباراة عشوائية','Quick match'], rooms:['غرف أونلاين','Online rooms'], mode:['الطور','Mode'], players:['عدد اللاعبين','Players'], tanksN:['دبابات كل فريق','Tanks per team'], jetsN:['طائرات كل فريق','Jets per team'], snow:['الثلج','Snow'], modeTdm:['مواجهة','Deathmatch'], modeConq:['احتلال','Conquest'],
+  loadingMap:['جارٍ تحميل الخريطة…','Loading map…'], searching:['ندوّر على غرفة…','Finding a room…'], autoStart:['تبدأ تلقائياً خلال ثوانٍ','Starts automatically in a few seconds'], onlineNote:['الأونلاين: طور المواجهة فقط. الإعدادات (الخريطة والعدد والمركبات) من القائمة الرئيسية.','Online: deathmatch only. Map, players and vehicles come from the main menu.'],
+  scope:['المنظار (ركّب أو شيل)','Scope (attach or remove)'], noScope:['بدون — الأصلي','None — factory'], scOn:['مركّب:','Attached:'], noScopes:['القنبلة اليدوية ما تقبل منظار','Grenades take no scope'],
   quick:['لعب سريع','Quick play'], training:['تدريب','Training'], loadout:['التجهيزات','Loadout'], settings:['الإعدادات','Settings'],
   teamTitle:['اختر فريقك','Choose your team'], red:['الفريق الأحمر','Red team'], blue:['الفريق الأزرق','Blue team'], auto:['تلقائي','Auto'],
   tdm:['مواجهة الفرق ضد بوتات (بدون إنترنت)','Team deathmatch vs bots (offline)'], size:['لاعبو كل فريق','Players per team'], limit:['هدف النقاط','Score limit'], minutes:['الدقائق','Minutes'],
@@ -46,7 +50,7 @@ const STR={
   slot:['الخانة','Slot'], skin:['المظهر','Finish'], fx:['لون المؤثرات','Effect color'], locked:['يفتح في المستوى','Unlocks at level'], rotate:['اسحب لتدوير المجسم','Drag to rotate'],
   energy:['طاقة','Energy'], plasma:['بلازما','Plasma'], launch:['قاذفات','Launchers'], dmg:['الضرر','Damage'], rate:['السرعة','Rate'], mag:['المخزن','Magazine'],
   steel:['فولاذي','Steel'], desert:['صحراوي','Desert'], crimson:['قرمزي','Crimson'], arctic:['قطبي','Arctic'], gold:['ذهبي','Gold'], std:['أصلي','Standard'], violet:['بنفسجي','Violet'], lime:['ليموني','Lime'],
-  loading:['جارٍ التحميل','Loading'], conquest:['احتلال المناطق','Conquest'], conqT:['خمس مناطق A–E في الصحراء ضد بوتات (بدون إنترنت)','Five zones A–E in the desert vs bots (offline)'], target:['نقاط الفوز','Winning score'], csize:['لاعبو كل فريق','Players per team'], map:['الخريطة','Map'], city:['المدينة','City'], desert:['الصحراء','Desert'],
+  loading:['جارٍ التحميل','Loading'], conquest:['احتلال المناطق','Conquest'], conqT:['خمس مناطق A–E ضد بوتات (بدون إنترنت)','Five zones A–E vs bots (offline)'], target:['نقاط الفوز','Winning score'], csize:['لاعبو كل فريق','Players per team'], map:['الخريطة','Map'], city:['المدينة','City'], desert:['الصحراء','Desert'],
   zone:['المنطقة','Zone'], capturing:['جارٍ الاستحواذ','Capturing'], neutralizing:['إسقاط علم الخصم','Neutralizing'], clearing:['مسح تقدم الخصم','Reverting enemy progress'], contested:['متنازع عليها','Contested'], held:['تحت سيطرتكم','Held by your team'], neutralized:['صارت محايدة','now neutral'],
   crouch:['قرفصاء','Crouch'], prone:['انبطاح','Prone'], padTitle:['اختر مركبة','Choose a vehicle'], padTag:['مربع المركبات','Vehicle pad'], padNone:['خلصت هذا النوع','None of this type left'], padBusy:['المربع مشغول، أبعد المركبة اللي عليه','The pad is occupied'], close:['إغلاق','Close'],
   shock:['تشوش الشاشة عند الانفجار','Blast screen distortion'], mark:['تحديد','Mark'], tank:['دبابة','Tank'], jet:['طائرة','Jet'], preview:['الأونلاين لا يعمل داخل صفحة المعاينة. استعمل التطبيق أو رابط السيرفر.','Online does not work in this preview. Use the app or the server link.'], sounds:['الأصوات','Sounds'], walkBtns:['أزرار المشي','Walking buttons'], vehBtns:['أزرار المركبة','Vehicle buttons'], tap:['اضغط للدخول','Tap to enter']

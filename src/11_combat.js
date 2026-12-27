@@ -117,8 +117,6 @@ const Targets={
     let g=new Geo(); [[0.68,[0.95,0.95,0.93]],[0.53,[0.9,0.2,0.15]],[0.37,[0.95,0.95,0.93]],[0.22,[0.9,0.2,0.15]],[0.09,[1,0.82,0.2]]].forEach(([r,c],i)=>g.cyl(0,0,0,r,0.08+i*0.012,c,0,'z',20));
     this.face=g.mesh();
     g=new Geo(); g.box(0,0.5,0,0.12,1,0.12,[0.3,0.3,0.34]); g.box(0,0.04,0,0.8,0.08,0.5,[0.3,0.3,0.34]); this.stand=g.mesh();
-    /* أهداف متحركة: تنزلق ذهاباً وإياباً */
-    for(const [x,z,ax,az,sp] of [[-2,-20,4,0,1.1],[-25,37,6,0,0.8],[20,6,5,0,1.5],[0,40,4,0,1.8]]) World.targets.push({x,y:1.5,z,yaw:0,down:0,flash:0,nx:0,nz:1,r:0.68,move:{x,z,ax,az,sp}});
   },
   reset(){ this.hits=0; this.time=0; for(const q of World.targets){ q.down=0; q.flash=0; } HUD.hits(0); },
   hit(q){ if(q.down>0) return; q.down=3; q.flash=0.18; if(Match.mode==='training'){ this.hits++; HUD.hits(this.hits); Profile.addXP(5); } },

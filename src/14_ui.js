@@ -11,16 +11,16 @@ const HUD={
   /* رسم المنظار حسب السلاح، ومسافة الهدف الحقيقية تحت المنتصف */
   sight(kind,dt){
     const el=$('scope'); if(el.dataset.k!==kind){ el.dataset.k=kind; el.innerHTML=`<svg viewBox="-100 -100 200 200">${SIGHTS[kind]}</svg><b></b>`; this.rangeT=0; }
-    if(!['pgo','ring','arc'].includes(kind)||(this.rangeT-=dt)>0) return;
-    this.rangeT=0.2; const c=Player.camera(), hit=Combat.ray([c.x,c.y,c.z],forward(Player.yaw,Player.pitch),150,Player);
+    if(!['pgo','ring','arc','x4','x6','x8'].includes(kind)||(this.rangeT-=dt)>0) return;
+    this.rangeT=0.2; const c=Player.camera(), hit=Combat.ray([c.x,c.y,c.z],forward(Player.yaw,Player.pitch),['x4','x6','x8'].includes(kind)?500:150,Player);
     el.lastChild.textContent=hit?Math.round(hit.t)+' m':'--- m';
   },
   clock(s){ s=Math.max(0,Math.ceil(s)); return (s/60|0)+':'+String(s%60).padStart(2,'0'); },
   update(dt){
     this.spread=approach(this.spread,Player.moving*(Player.running?8:3)+Weapons.cfg.spread*180,10,dt); this.hitT=Math.max(0,this.hitT-dt); this.dmgT=Math.max(0,this.dmgT-dt);
     $('cross').style.setProperty('--gap',this.spread.toFixed(1)+'px'); $('hit').style.opacity=this.hitT>0?1:0;
-    const scoped=!!Weapons.cfg.scope&&Player.aim>0.85&&Player.alive; $('scope').hidden=!scoped; $('cross').hidden=scoped||!Player.alive;
-    if(scoped) this.sight(Weapons.cfg.scope,dt);
+    const sk=Optics.sight(Weapons.cfg), scoped=!!sk&&Player.aim>0.85&&Player.alive; $('scope').hidden=!scoped; $('cross').hidden=scoped||!Player.alive;
+    if(scoped) this.sight(sk,dt);
     $('hurt').style.opacity=clamp(this.dmgT+(100-Player.hp)/140,0,0.9).toFixed(2);
     const by=this.dmgFrom;
     if(this.dmgT>0&&by&&by!==Player){ const a=Math.atan2(by.x-Player.x,-(by.z-Player.z))+Player.yaw; $('dir').style.transform=`rotate(${a}rad)`; $('dir').style.opacity=1; } else $('dir').style.opacity=0;
@@ -62,6 +62,13 @@ const HUD={
 const line=(d,c,w=0.8)=>`<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}"/>`;
 const ring=(r,c,w=0.8)=>`<circle r="${r}" fill="none" stroke="${c}" stroke-width="${w}"/>`;
 const SIGHTS={
+  iron: line('M-30 12V0H-12M30 12V0H12','#0b0d12',5)+line('M0 30V2','#0b0d12',3)+`<circle cy="0" r="1.4" fill="#ffd23f"/>`,
+  x1: `<circle r="2.6" fill="#ff2d20"/>`+ring(9,'#ff2d20',0.6)+`<rect x="-44" y="-36" width="88" height="72" rx="12" fill="none" stroke="#11151d" stroke-width="6"/>`,
+  x2: ring(16,'#4dff7a',1.4)+`<circle r="1.8" fill="#4dff7a"/>`+line('M0 16V40M-40 0H-16M16 0H40','#4dff7a',1)+ring(78,'#05070c',5),
+  x3: line('M-10 11L0 0L10 11','#ff2d20',2.6)+line('M0 14V100M-100 0H-24M24 0H100','#000',1.6)+ring(36,'#000',0.6),
+  x4: line('M-100 0H100M0 -100V100','#000',0.7)+line('M-100 0H-36M36 0H100M0 36V100','#000',3)+line('M-8 14H8M-6 26H6M-4 38H4M-12 -3V3M12 -3V3M-24 -3V3M24 -3V3','#000',0.9)+`<circle r="1.3" fill="#ff2d20"/>`,
+  x6: line('M-100 0H100M0 -100V100','#000',0.6)+line('M-100 0H-48M48 0H100M0 48V100','#000',3.2)+[-36,-24,-12,12,24,36].map(v=>`<circle cx="${v}" r="1.6"/><circle cy="${v}" r="1.6"/>`).join(''),
+  x8: line('M-100 0H100M0 -100V100','#000',0.5)+line('M-100 0H-52M52 0H100M0 52V100M0 -100V-52','#000',3.6)+[5,10,15,20,25,30,35,40,45].map(v=>line(`M${v} -${v%10?1.5:3}V${v%10?1.5:3}M-${v} -${v%10?1.5:3}V${v%10?1.5:3}M-${v%10?1.5:3} ${v}H${v%10?1.5:3}`,'#000',0.6)).join('')+`<circle r="0.9" fill="#ff2d20"/>`,
   acog: line('M-100 0H-14M14 0H100M0 16V100','#000',1.4)+line('M-7 8L0 0L7 8','#ff2d20',2)+line('M-4 22H4M-3 32H3M-2 42H2','#000',1.2),
   holo: `<rect x="-52" y="-42" width="104" height="84" rx="20" fill="none" stroke="#11151d" stroke-width="7"/>`+ring(20,'#ff3b30',1.6)+`<circle r="1.8" fill="#ff3b30"/>`+line('M0 -26V-18M0 18V26M-26 0H-18M18 0H26','#ff3b30',1.6),
   pgo: line('M-30 0H-5M5 0H30M0 -6V6','#7dff7a',1.1)+line('M-24 -3V3M-16 -3V3M16 -3V3M24 -3V3M-10 14H10M-8 26H8M-6 38H6M0 8V46','#7dff7a',0.8)+line('M-60 55Q-30 30 -10 28M60 55Q30 30 10 28','#7dff7a',0.6),
@@ -78,7 +85,7 @@ const UI={
     this.screen=name;
     for(const el of document.querySelectorAll('.screen')) el.classList.toggle('show',el.id===name);
   },
-  translate(){ document.documentElement.lang=Settings.d.lang; for(const el of document.querySelectorAll('.screen,.btn,.chip,#train')) el.dir=Settings.d.lang==='en'?'ltr':'rtl';
+  translate(){ setTimeout(()=>this.fillSetup()); document.documentElement.lang=Settings.d.lang; for(const el of document.querySelectorAll('.screen,.btn,.chip,#train,#maploading')) el.dir=Settings.d.lang==='en'?'ltr':'rtl';
     for(const el of document.querySelectorAll('[data-t]')) el.textContent=t(el.dataset.t);
     for(const el of document.querySelectorAll('[data-ph]')) el.placeholder=t(el.dataset.ph); },
   profile(){ const xp=Profile.d.xp%500; $('plevel').textContent=t('level')+' '+Profile.level; $('pxp').textContent=xp+' / 500 XP'; $('pbar').style.width=(xp/5)+'%'; $('pname').value=Profile.d.name; $('pname').readOnly=!!Account.d; },
@@ -94,12 +101,15 @@ const UI={
     if(this.fhtml!==html){ this.fhtml=html; $('flist').innerHTML=html; }
   },
   showInvite(from,code){ this.inv=code; $('invtext').textContent=from+' '+t('invitesYou')+' '+code; $('invite').hidden=false; Sound.play('uiGo'); clearTimeout(this.invT); this.invT=setTimeout(()=>$('invite').hidden=true,45000); },
-  acceptInvite(){ $('invite').hidden=true; const code=this.inv; if(Net.room&&Net.room.code===code) return; if(Game.state!=='menu'||Match.mode!=='demo') this.menu(); else Net.leaveRoom(); this.openOnline(); Net.request({t:'join',code}); },
-  menu(){ Net.leaveRoom(); Sound.matchAudio(true); Game.state='menu'; hud.hidden=true; Pad.close(); Input.resetToggles(); HudEdit.close(); Match.demo(); this.profile(); this.show('menu'); },
+  acceptInvite(){ $('invite').hidden=true; const code=this.inv; if(Net.room&&Net.room.code===code) return; if(Game.state!=='menu'||Match.mode!=='demo') this.menu(); else Net.leaveRoom(); this.openOnline(); Net.request({t:'join',code,v:window.APP_VER}); },
+  menu(){ Net.leaveRoom(); Sound.matchAudio(true); Game.state='menu'; hud.hidden=true; Pad.close(); Input.resetToggles(); HudEdit.close(); this.withMap(Profile.d.map,()=>{ Match.demo(); this.profile(); this.fillSetup(); this.show('menu'); }); },
   play(training){
-    Game.state='play'; this.show('none'); hud.hidden=false; Input.resetToggles();
-    training?Match.startTraining():this.teamMode==='conquest'?Match.startConquest(this.team):Match.startTDM(this.team);
-    HUD.mode(); HudEdit.apply(); this.fullscreen();
+    this.fullscreen();
+    this.withMap(training?'city':Profile.d.map,()=>{
+      Game.state='play'; this.show('none'); hud.hidden=false; Input.resetToggles();
+      training?Match.startTraining():Profile.d.mode==='conquest'?Match.startConquest(this.team):Match.startTDM(this.team);
+      HUD.mode(); HudEdit.apply();
+    });
   },
   playOnline(m){
     Sound.init(); Sound.matchAudio(true); Game.state='play'; this.show('none'); hud.hidden=false; Input.resetToggles();
@@ -111,12 +121,13 @@ const UI={
   },
   fillLobby(){
     const r=Net.room; if(!r) return;
-    $('lcode').textContent=r.code;
+    $('lcode').textContent=r.code; const size=r.size||8;
     for(const team of ['red','blue']){ const list=r.players.filter(p=>p.team===team&&!p.bot);
-      $('l_'+team).innerHTML=list.map(p=>`<div>${esc(p.name)}${p.id===r.host?' ★':''}${p.id===Net.id?' ◄':''}</div>`).join('')+(list.length<8?`<small>+${8-list.length} ${t('botsFill')}</small>`:'');
-      $('j_'+team).textContent=`${t(team)} ${list.length}/8`; $('j_'+team).disabled=list.length>=8&&Player.team!==team; }
+      $('l_'+team).innerHTML=list.map(p=>`<div>${esc(p.name)}${p.id===r.host?' ★':''}${p.id===Net.id?' ◄':''}</div>`).join('')+(list.length<size?`<small>+${size-list.length} ${t('botsFill')}</small>`:'');
+      $('j_'+team).textContent=`${t(team)} ${list.length}/${size}`; $('j_'+team).disabled=list.length>=size&&Player.team!==team; }
     this.fillFriends();
-    $('lstart').hidden=r.host!==Net.id; $('lwait').hidden=r.host===Net.id;
+    $('lstart').hidden=r.host!==Net.id; $('lwait').hidden=r.host===Net.id&&!r.public; $('lwait').textContent=t(r.public?'autoStart':'waitHost');
+    $('linfo').textContent=`${t(r.map||'city')} — ${size*2} ${t('players')} — ${t('limit')} ${r.limit} — ${t('tank')} ${r.tanks} — ${t('jet')} ${r.jets}`;
   },
   async fullscreen(){ try{ await document.documentElement.requestFullscreen({navigationUI:'hide'}); await screen.orientation.lock('landscape'); }catch(_){} },
   pause(){ if(Game.state!=='play') return; Game.state='pause'; Input.resetToggles(); Sound.matchAudio(false); $('pRestart').hidden=Match.mode==='online'; this.show('pauseM'); },
@@ -151,6 +162,9 @@ const UI={
     const bar=(k,v)=>`<div class="stat"><span>${t(k)}</span><i><u style="width:${clamp(v,0.06,1)*100}%"></u></i></div>`;
     $('wstats').innerHTML=`<b>${w.num}. ${w.n[L]}</b><div>${w.sn[L]}</div>`+bar('dmg',w.dmg*w.pellets/150)+bar('rate',0.055/w.delay)+bar('mag',w.mag/150);
     const opts=(obj,key)=>Object.entries(obj).map(([k,v])=>`<button class="opt${Profile.d[key]===k?' on':''}" data-${key}="${k}" ${Profile.level<v.lv?'disabled':''}>${t(k)}${Profile.level<v.lv?`<br><small>${t('locked')} ${v.lv}</small>`:''}</button>`).join('');
+    const cur=Optics.of(id), list=COMPAT[id]||[];
+    $('scopes').innerHTML=list.length?`<button class="opt${cur?'':' on'}" data-sc="">${t('noScope')}<br><small>${w.sn[L]}</small></button>`+list.map(k=>`<button class="opt${cur===k?' on':''}" data-sc="${k}">${SCOPES[k].n}<br><small>${SCOPES[k].d[L]}</small></button>`).join(''):'';
+    $('scnote').textContent=list.length?(cur?t('scOn')+' '+SCOPES[cur].n:''):t('noScopes');
     $('skins').innerHTML=opts(SKINS,'skin'); $('fxs').innerHTML=opts(FXCOL,'fx');
   },
   /* إعدادات: كل خيار يطبَّق فوراً ويُحفظ */
@@ -187,9 +201,9 @@ const UI={
   init(){
     this.initAccount();
     const on=(id,fn,snd='uiClick')=>$(id).addEventListener('click',()=>{ Sound.init(); Sound.play(snd); fn(); });
-    on('bQuick',()=>{ Game.state='menu'; this.teamMode='tdm'; this.fillTeam(); this.show('team'); });
-    on('bConq',()=>{ Game.state='menu'; this.teamMode='conquest'; this.fillTeam(); this.show('team'); });
-    on('bTrain',()=>{ this.teamMode='tdm'; this.play(true); },'uiGo'); on('bLoad',()=>this.loadout()); on('bSet',()=>this.openSettings('menu'));
+    on('bQuick',()=>{ Game.state='menu'; this.fillTeam(); this.show('team'); });
+    on('bRandom',()=>this.quickMatch(),'uiGo');
+    on('bTrain',()=>this.play(true),'uiGo'); on('bLoad',()=>this.loadout()); on('bSet',()=>this.openSettings('menu'));
     for(const c of ['red','blue','auto']) on('t_'+c,()=>{ this.team=c; this.play(false); },'uiGo');
     /* قائمة مربع المركبات: لمسها لا يحرك النظر */
     $('vmenu').addEventListener('pointerdown',e=>e.stopPropagation());
@@ -199,14 +213,18 @@ const UI={
     on('sBack',()=>{ this.show(this.back); },'uiBack');
     on('pResume',()=>this.resume(),'uiGo'); on('pSet',()=>this.openSettings('pauseM')); on('pExit',()=>this.menu(),'uiBack');
     on('pRestart',()=>this.play(Match.mode==='training'),'uiGo');
-    on('rAgain',()=>this.play(Match.mode==='training'),'uiGo'); on('rMenu',()=>this.menu(),'uiBack');
+    on('rAgain',()=>{ if(Match.mode==='online'&&Net.room){ Game.state='menu'; this.fillLobby(); this.show('lobby'); } else this.play(Match.mode==='training'); },'uiGo'); on('rMenu',()=>this.menu(),'uiBack');
     on('edDone',()=>{ const inGame=this.back==='pauseM'; HudEdit.close(); hud.hidden=!inGame; this.fillSettings(); this.show('settings'); });
     $('pname').addEventListener('change',e=>{ Profile.d.name=e.target.value.trim().slice(0,14)||'لاعب'; e.target.value=Profile.d.name; Profile.save(); });
-    $('team').addEventListener('click',e=>{ const b=e.target.closest('[data-cfg]'); if(!b) return; const k=b.dataset.cfg; Profile.d[k]=k==='map'?b.dataset.v:+b.dataset.v; Profile.save(); Sound.play('uiClick'); this.fillTeam(); });
+    $('msetup').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b||this.busy) return; Sound.init(); Sound.play('uiClick'); const d=Profile.d;
+      if(b.dataset.step){ const k=b.dataset.step, up=+b.dataset.d; d[k]=k==='players'?clamp(d.players+up*2,2,20):clamp(d[k]+up,0,6); }
+      else { const k=b.dataset.cfg, v=k==='map'||k==='mode'?b.dataset.v:+b.dataset.v; const changed=d[k]!==v; d[k]=v; if(k==='map'&&changed) this.withMap(v,()=>Match.demo()); }
+      Profile.save(); this.fillSetup(); });
     $('loadout').addEventListener('click',e=>{
       const b=e.target.closest('button.opt'); if(!b) return; Sound.init(); Sound.play('uiClick'); const d=b.dataset;
       if(d.slot){ this.slot=+d.slot; this.preview.id=Profile.d.loadout[this.slot]; }
       if(d.w){ const L=Profile.d.loadout, j=L.indexOf(d.w); if(j>=0) L[j]=L[this.slot]; L[this.slot]=d.w; this.preview.id=d.w; }
+      if(d.sc!==undefined) Optics.set(this.preview.id,d.sc);
       if(d.skin){ Profile.d.skin=d.skin; ViewModel.setSkin(d.skin); }
       if(d.fx) Profile.d.fx=d.fx;
       Profile.save(); this.fillLoadout();
@@ -223,10 +241,10 @@ const UI={
     const body=$('sbody');
     $('clipFile').addEventListener('change',async e=>{ const f=e.target.files[0]; if(!f) return; if(!await Clips.set(e.target.dataset.w,f)) alert(t('badClip')); this.fillSettings(); });
     on('bOnline',()=>this.openOnline()); on('oBack',()=>{ Net.queue=[]; this.show('menu'); },'uiBack');
-    on('oCreate',()=>Net.request({t:'create',limit:Profile.d.limit,minutes:Profile.d.minutes}));
-    on('oJoin',()=>{ const code=$('ocode').value.trim().toUpperCase(); if(code.length!==4){ Net.status('badCode'); return; } Net.request({t:'join',code}); });
+    on('oCreate',()=>Net.request(Net.roomRequest('create')));
+    on('oJoin',()=>{ const code=$('ocode').value.trim().toUpperCase(); if(code.length!==4){ Net.status('badCode'); return; } Net.request({t:'join',code,v:window.APP_VER}); });
     for(const c of ['red','blue']) on('j_'+c,()=>Net.send({t:'team',team:c}));
-    on('lstart',()=>Net.send({t:'start'}),'uiGo'); on('lLeave',()=>{ Net.leaveRoom(); this.openOnline(); },'uiBack');
+    on('lstart',()=>Net.send({t:'start'}),'uiGo'); on('lLeave',()=>{ Net.leaveRoom(); if(Match.mode==='online') this.withMap(Profile.d.map,()=>{ Match.demo(); this.openOnline(); }); else this.openOnline(); },'uiBack');
     body.addEventListener('input',e=>{ const g=e.target.dataset.vol; if(g){ Settings.d.vol[g]=+e.target.value; Settings.save(); Sound.apply(); return; } const k=e.target.dataset.k; if(!k) return; Settings.d[k]=+e.target.value; this.applySettings(); });
     body.addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return; Sound.init(); Sound.play('uiClick'); const d=b.dataset;
       if(b.id==='sHud'){ HudEdit.open(); return; }
@@ -235,9 +253,23 @@ const UI={
       if(b.id==='sReset'){ Settings.reset(); } else if(d.mute){ Settings.d.mute[d.mute]=!Settings.d.mute[d.mute]; } else if(d.k) Settings.d[d.k]=JSON.parse(d.v);
       this.applySettings(); this.translate(); this.profile(); this.fillSettings(); });
   },
-  fillTeam(){ const d=Profile.d;
-    const row=(k,key,list)=>`<div class="row"><span>${t(k)}</span><div>${list.map(v=>`<button class="opt${d[key]===v?' on':''}" data-cfg="${key}" data-v="${v}">${v}</button>`).join('')}</div></div>`;
-    const conq=this.teamMode==='conquest'; $('tmode').textContent=t(conq?'conqT':'tdm');
-    const maps=`<div class="row"><span>${t('map')}</span><div>${['city','desert'].map(v=>`<button class="opt${d.map===v?' on':''}" data-cfg="map" data-v="${v}">${t(v)}</button>`).join('')}</div></div>`;
-    $('tcfg').innerHTML=conq?row('csize','csize',[4,6,8])+row('target','target',[150,300,500]):maps+row('size','size',[2,3,4,5,6,8])+row('limit','limit',[15,25,40])+row('minutes','minutes',[3,5,8]); }
+  fillTeam(){ const d=Profile.d, conq=d.mode==='conquest';
+    $('tmode').textContent=`${t(conq?'conqT':'tdm')} — ${t(d.map)} — ${d.players} ${t('players')}`; },
+  /* إعداد المباراة في القائمة الرئيسية: كل خيار يُحفظ ويُطبَّق داخل المباراة */
+  fillSetup(){ const d=Profile.d, conq=d.mode==='conquest';
+    const chips=(label,key,list,name)=>`<div class="mrow"><span>${t(label)}</span><div>${list.map(v=>`<button class="opt${d[key]===v?' on':''}" data-cfg="${key}" data-v="${v}">${name?name(v):v}</button>`).join('')}</div></div>`;
+    const step=(label,key)=>`<div class="mrow"><span>${t(label)}</span><div dir="ltr"><button class="opt" data-step="${key}" data-d="-1">−</button><b>${d[key]}</b><button class="opt" data-step="${key}" data-d="1">+</button></div></div>`;
+    $('msetup').innerHTML=chips('map','map',['city','desert','snow'],t)+chips('mode','mode',['tdm','conquest'],v=>t(v==='tdm'?'modeTdm':'modeConq'))+step('players','players')+
+      (conq?chips('target','target',[150,300,500]):chips('limit','limit',[15,25,40,60])+chips('minutes','minutes',[3,5,8,12]))+step('tanksN','tanks')+step('jetsN','jets'); },
+  /* تحميل الخريطة المختارة (مع رسالة، لأن البناء يأخذ لحظات) */
+  withMap(name,fn){
+    if(World.loadedMap===name) return fn();
+    if(this.busy) return; this.busy=true; $('maploading').hidden=false;
+    setTimeout(()=>{ try{ fn(); } finally{ this.busy=false; $('maploading').hidden=true; } },80);
+  },
+  quickMatch(){
+    if(window.PREVIEW){ this.openOnline(); return; }
+    if(!Account.d) return this.showAccount();
+    this.openOnline(); Net.status('searching'); Net.request(Net.roomRequest('quick'));
+  }
 };

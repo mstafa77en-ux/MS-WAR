@@ -47,6 +47,7 @@ const Net={
     if(this.ws&&this.ws.readyState===1&&(this.authed||m.t==='register'||m.t==='auth')){ this.raw(m); return; }
     this.queue.push(m); this.status('connecting'); this.connect();
   },
+  roomRequest(type){ const d=Profile.d; return {t:type,v:window.APP_VER,map:d.map,players:d.players,limit:d.limit,minutes:d.minutes,tanks:d.tanks,jets:d.jets}; },
   leaveRoom(){ this.queue=[]; if(this.room) this.raw({t:'leave'}); this.room=null; this.others.clear(); },
   raw(m){ if(this.ws&&this.ws.readyState===1) this.ws.send(JSON.stringify(m)); },
   send(m){ if(this.room) this.raw(m); },

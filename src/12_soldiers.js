@@ -55,16 +55,16 @@ const Soldiers={
   },
   shadowAt(x,y,z){ draw(this.shadow,M.chain(M.t(x-0.25,y+0.055,z-0.22),M.s(0.75,1,0.75)),0.42); }
 };
-const BOTNAMES=['صقر','ذيب','رعد','برق','نمر','شاهين','فهد','عقاب','ليث','سيف','نسر','غيث'];
+const BOTNAMES=['صقر','ذيب','رعد','برق','نمر','شاهين','فهد','عقاب','ليث','سيف','نسر','غيث','أسد','حوت','ضبع','جمر','سهم','درع','نجم','بحر','فجر','جبل'];
 class Bot{
   constructor(name,team){ Object.assign(this,{name,team,kills:0,deaths:0,score:0,isPlayer:false,half:0.34,height:1.75}); this.spawn(); }
   spawn(){
     const s=Match.spawnPoint(this.team);
-    Object.assign(this,{x:s[0],y:0.001,z:s[1],yaw:this.team==='red'?-Math.PI/2:Math.PI/2,pitch:0,vy:0,hp:100,alive:true,protect:1.5,die:0,phase:Math.random()*6,walk:0,runW:0,air:0,kick:0,flash:0,path:[],think:Math.random()*0.4,target:null,seen:0,cool:0,stuck:0,side:Math.random()<0.5?-1:1,hurtT:9,
-      wid:['ak','ak','ak','ak','shotgun','shotgun','minigun','rpg'][Math.random()*8|0]}); this.ammo=WEAPONS[this.wid].mag;
+    Object.assign(this,{x:s[0],y:World.height(s[0],s[1])+0.001,z:s[1],yaw:this.team==='red'?-Math.PI/2:Math.PI/2,pitch:0,vy:0,hp:100,alive:true,protect:1.5,die:0,phase:Math.random()*6,walk:0,runW:0,air:0,kick:0,flash:0,path:[],think:Math.random()*0.4,target:null,seen:0,cool:0,stuck:0,side:Math.random()<0.5?-1:1,hurtT:9,
+      wid:['ak','ak','ak','ak','shotgun','shotgun','minigun','rpg','sniper'][Math.random()*9|0]}); this.ammo=WEAPONS[this.wid].mag;
   }
   free(x,z){ const h=this.half; return !World.hitsBox(x-h,this.y+0.05,z-h,x+h,this.y+this.height,z+h); }
-  canSee(a){ const o=[this.x,this.y+1.55,this.z], d=[a.x-o[0],a.y+(a.aimY||1.2)-o[1],a.z-o[2]], l=Math.hypot(...d); if(l>48) return false;
+  canSee(a){ const o=[this.x,this.y+1.55,this.z], d=[a.x-o[0],a.y+(a.aimY||1.2)-o[1],a.z-o[2]], l=Math.hypot(...d); if(l>(this.wid==='sniper'?95:World.name==='city'?48:65)) return false;
     const h=World.ray(o,d.map(v=>v/l),l); return !h||!!h.target; }
   update(dt){
     this.kick=approach(this.kick,0,14,dt); this.flash=Math.max(0,this.flash-dt*6); this.protect=Math.max(0,this.protect-dt); this.hurtT+=dt;
@@ -88,7 +88,7 @@ class Bot{
       this.seen+=dt; const tx=tg.x-this.x, tz=tg.z-this.z, l=Math.hypot(tx,tz)||1;
       want=Math.atan2(-tx,-tz); this.pitch=Math.atan2(tg.y+1.1-(this.y+1.4),l);
       if(Math.random()<dt*0.7) this.side*=-1;
-      const near=this.wid==='shotgun'?6:11, fb=l>near+5?1:l<near-4?-0.6:0;
+      const near=this.wid==='shotgun'?6:this.wid==='sniper'?30:11, fb=l>near+5?1:l<near-4?-0.6:0;
       dx=tx/l*fb+(-tz/l)*this.side*0.7; dz=tz/l*fb+(tx/l)*this.side*0.7; speed=2.6;
       if(this.seen>0.55&&this.cool<=0&&Math.abs(Math.atan2(Math.sin(want-this.yaw),Math.cos(want-this.yaw)))<0.25&&Match.live) this.shoot(tg,l);
     } else if(this.path.length){
@@ -97,7 +97,7 @@ class Bot{
     }
     this.yaw+=Math.atan2(Math.sin(want-this.yaw),Math.cos(want-this.yaw))*Math.min(1,dt*9);
     const ox=this.x, oz=this.z;
-    if(speed){ const nx=this.x+dx*speed*dt, nz=this.z+dz*speed*dt; if(this.free(nx,this.z)) this.x=nx; else this.side*=-1; if(this.free(this.x,nz)) this.z=nz; }
+    if(speed){ const nx=this.x+dx*speed*dt, nz=this.z+dz*speed*dt; if(this.free(nx,this.z)) this.x=nx; else this.side*=-1; if(this.free(this.x,nz)) this.z=nz; if(World.terr) this.y=World.height(this.x,this.z)+0.001; }
     const moved=Math.hypot(this.x-ox,this.z-oz)/Math.max(dt,0.001);
     if(speed&&!tg&&moved<0.6){ this.stuck+=dt; if(this.stuck>1){ this.path=[]; this.stuck=0; } } else this.stuck=0;
     this.walk=approach(this.walk,clamp(moved/3,0,1),10,dt); this.runW=approach(this.runW,moved>4.5?1:0,8,dt);

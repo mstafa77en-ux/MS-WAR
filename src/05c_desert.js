@@ -1,18 +1,8 @@
-/* ===================== إدارة الخرائط + خريطة الصحراء ===================== */
+/* ===================== خريطة الصحراء ===================== */
 Object.assign(World,{
-  name:'city', ncs:1, NH:80, tcs:2, view:0, fog:[0.68,0.76,0.86], cache:{},
-  STATE:['name','colliders','chunks','boxes','surfaces','targets','stations','spawns','grid','GN','lightmap','smap','nav','HALF','ncs','NH','tcs','view','fog','veh','zones','tnav'],
-  /* تبديل الخريطة: كل خريطة تُبنى مرة واحدة ثم تبقى محفوظة */
-  load(name){
-    if(this.name===name) return;
-    const keep={}; for(const k of this.STATE) keep[k]=this[k]; keep.tnav=Vehicles.tnav; this.cache[this.name]=keep;
-    const c=this.cache[name];
-    if(c){ for(const k of this.STATE) this[k]=c[k]; Vehicles.tnav=c.tnav; gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D,this.lightmap); gl.activeTexture(gl.TEXTURE0); return; }
-    this.name=name; this.smap=null; this.colliders=[]; this.chunks=[]; this.boxes=[]; this.surfaces=[]; this.targets=[]; this.dynamic=[];
-    this.buildDesert(); Vehicles.buildTankNav();
-  },
+  name:'city', ncs:1.5, NH:150, tcs:3, view:220, fog:[0.68,0.76,0.86],
   buildDesert(){
-    const H=this.HALF=230; Object.assign(this,{ncs:2,NH:226,tcs:4,view:230,fog:[0.85,0.74,0.56],stations:[],
+    const H=this.HALF=420, IN=230; /* IN: المنطقة الأصلية، وما حولها توسعة جديدة */ Object.assign(this,{ncs:2,NH:300,tcs:4,view:250,fogK:0.8,fog:[0.85,0.74,0.56],stations:[],
       zones:[{id:'A',x:-105,z:62},{id:'B',x:-55,z:-85},{id:'C',x:0,z:0},{id:'D',x:55,z:85},{id:'E',x:105,z:-62}],
       spawns:{ red:[], blue:[] },
       /* مواقع المركبات (x للأحمر سالبة، وتنعكس للأزرق): دبابتان آليتان ثم الفارغة، وكذلك الطائرات */
@@ -26,11 +16,11 @@ Object.assign(World,{
     const sand=[0.76,0.62,0.42], tint=k=>sand.map(v=>v*k);
     /* الأرض: قطع رمل بدرجات متفاوتة */
     for(let x=-H;x<H;x+=20) for(let z=-H;z<H;z+=20) flat(x+10,z+10,20,20,tint(rnd(0.93,1.05)),0);
-    flat(0,0,1500,1500,tint(0.9),-0.06);
+    flat(0,0,2200,2200,tint(0.9),-0.06);
     C.push({min:[-H-15,-2,-H-15],max:[H+15,0,H+15]});
     /* بقع أرض متشققة وحصى وآثار */
-    for(let i=0;i<520;i++){ const x=rnd(-H,H), z=rnd(-H,H); flat(x,z,rnd(2,7),rnd(2,7),tint(rnd(0.82,0.9)),0.004+(i%7)*0.0005,3); }
-    for(let i=0;i<1700;i++){ const x=rnd(-H,H), z=rnd(-H,H), s=rnd(0.08,0.32); gd.box(0,0,0,s*1.4,s*0.7,s,tint(rnd(0.55,0.85)),3,false,M.chain(M.t(x,s*0.2,z),M.ry(rnd(0,6)),M.rz(rnd(-0.4,0.4)))); }
+    for(let i=0;i<520;i++){ const x=rnd(-IN,IN), z=rnd(-IN,IN); flat(x,z,rnd(2,7),rnd(2,7),tint(rnd(0.82,0.9)),0.004+(i%7)*0.0005,3); }
+    for(let i=0;i<1700;i++){ const x=rnd(-IN,IN), z=rnd(-IN,IN), s=rnd(0.08,0.32); gd.box(0,0,0,s*1.4,s*0.7,s,tint(rnd(0.55,0.85)),3,false,M.chain(M.t(x,s*0.2,z),M.ry(rnd(0,6)),M.rz(rnd(-0.4,0.4)))); }
     /* شوارع ترابية تربط المناطق والقاعدتين مع أخاديد الإطارات */
     const road=(x0,z0,x1,z1,w=11)=>{ const dx=x1-x0, dz=z1-z0, L=Math.hypot(dx,dz), n=Math.ceil(L/9), ux=dx/L, uz=dz/L, px=-uz, pz=ux;
       for(let i=0;i<n;i++){ const a=i/n, b=(i+1)/n, P=(t,o,y)=>[x0+dx*t+px*o,y,z0+dz*t+pz*o];
@@ -87,7 +77,7 @@ Object.assign(World,{
     /* ---------- تلال رملية يمكن صعودها ---------- */
     const busy=(x,z,r)=>Z.some(q=>Math.hypot(q.x-x,q.z-z)<44+r)||(Math.abs(x)>145&&Math.abs(z)<85)||Math.abs(z)<9+r||C.some(b=>b.max[1]>0.5&&x+r>b.min[0]&&x-r<b.max[0]&&z+r>b.min[2]&&z-r<b.max[2]);
     let made=0; for(let i=0;i<900&&made<46;i++){
-      const r=rnd(8,19), x=rnd(-H+r,H-r), z=rnd(-H+r,H-r), h=Math.min(3.6,r*rnd(0.14,0.24)); if(busy(x,z,r*0.8)) continue; made++;
+      const r=rnd(8,19), x=rnd(-IN+r,IN-r), z=rnd(-IN+r,IN-r), h=Math.min(3.6,r*rnd(0.14,0.24)); if(busy(x,z,r*0.8)) continue; made++;
       const N=8, S=18, k=rnd(0.93,1.04), sq=rnd(0.75,1.25), P=(i,j)=>{ const d=i/N, a=j/S*6.283, wob=1+0.12*Math.sin(a*3+x); return [x+Math.cos(a)*d*r*wob, h*Math.pow(Math.cos(d*1.5708),2)+0.01, z+Math.sin(a)*d*r*sq*wob]; };
       for(let a=0;a<N;a++) for(let j=0;j<S;j++){ const A=P(a,j), B=P(a,j+1), D=P(a+1,j), E=P(a+1,j+1), col2=tint(k*(1.02-a*0.008));
         for(const t of [[A,B,E],[A,E,D]]){ const u=[0,1,2].map(q=>t[1][q]-t[0][q]), v=[0,1,2].map(q=>t[2][q]-t[0][q]); let n=norm([u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]]); if(n[1]<0) n=n.map(q=>-q); if(a>0||t[1]!==B) g.tri(t,n,col2,3); } }
@@ -95,7 +85,7 @@ Object.assign(World,{
     }
     /* ---------- حطام: سيارات محروقة، براميل، أعمدة، نخيل، صخور ---------- */
     const open=(x,z,r)=>!Z.some(q=>Math.hypot(q.x-x,q.z-z)<11)&&!(Math.abs(x)>150&&Math.abs(z)<80)&&!this.colliders.some(b=>b.max[1]>0&&x+r>b.min[0]&&x-r<b.max[0]&&z+r>b.min[2]&&z-r<b.max[2]);
-    const scatter=(n,r,fn)=>{ for(let i=0,k=0;i<n*8&&k<n;i++){ const x=rnd(-H+5,H-5), z=rnd(-H+5,H-5); if(open(x,z,r)){ fn(x,z); k++; } } };
+    const scatter=(n,r,fn)=>{ for(let i=0,k=0;i<n*8&&k<n;i++){ const x=rnd(-IN+5,IN-5), z=rnd(-IN+5,IN-5); if(open(x,z,r)){ fn(x,z); k++; } } };
     scatter(26,3,(x,z)=>{ const c=pick([[0.3,0.2,0.14],[0.2,0.19,0.18],[0.42,0.3,0.2]]); solid(x,0.25,z,3.6,0.65,1.8,c,8); g.box(x-0.2,1.15,z,1.7,0.55,1.7,c.map(v=>v*0.7),8); for(const a of [-1.2,1.2]) for(const b of [-0.95,0.95]) gd.cyl(x+a,0.3,z+b,0.33,0.22,[0.06,0.06,0.06],0,'z',8); rubble(x,z,2.4,4,c); });
     scatter(70,1,(x,z)=>{ const c=pick([[0.45,0.22,0.14],[0.3,0.34,0.24],[0.5,0.42,0.2]]); g.cyl(x,0.55,z,0.4,1.1,c,6,'y',10); col(x,0,z,0.7,1.05,0.7); });
     scatter(60,2,(x,z)=>{ const s=rnd(0.7,2.4), c=tint(rnd(0.55,0.72)); g.ball(x,s*0.3,z,s,s*0.7,s*rnd(0.7,1.2),c,3,8,5); col(x,0,z,s*1.3,s*0.75,s*1.3); });
@@ -113,7 +103,8 @@ Object.assign(World,{
     /* ---------- حدود الخريطة: جرف صخري، وجبال بعيدة ---------- */
     for(const s of [-1,1]) for(let i=-H+12;i<H;i+=23){ const h1=rnd(5,8), h2=rnd(5,8); solid(i,0,s*(H+3),23.2,h1,6,tint(rnd(0.6,0.72)),3); solid(s*(H+3),0,i,6,h2,23.2,tint(rnd(0.6,0.72)),3);
       g.box(i,h1+0.6,s*(H+4),15,1.4,4,tint(0.64),3); g.box(s*(H+4),h2+0.6,i,4,1.4,15,tint(0.64),3); }
-    for(let i=0;i<60;i++){ const a=i/60*6.283, r=rnd(330,420), hh=rnd(18,48); g.lathe(Math.cos(a)*r,0,Math.sin(a)*r,[[0,rnd(30,55)],[hh*0.6,rnd(18,28)],[hh,rnd(8,15)],[hh+0.1,0.1]],[0.64,0.46,0.34],3,9,1,1,'y'); }
+    for(let i=0;i<60;i++){ const a=i/60*6.283, r=rnd(H+90,H+190), hh=rnd(18,48); g.lathe(Math.cos(a)*r,0,Math.sin(a)*r,[[0,rnd(30,55)],[hh*0.6,rnd(18,28)],[hh,rnd(8,15)],[hh+0.1,0.1]],[0.64,0.46,0.34],3,9,1,1,'y'); }
+    this.desertOuter(g,gd,rnd,pick,ruin,road,open);
     this.finish(g,gd);
   }
 });

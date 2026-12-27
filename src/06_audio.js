@@ -109,6 +109,7 @@ const Sound={
     if(name.startsWith('step_')) return this.step(name.slice(5),v*(this.out?2.2:1));
     switch(name){
       /* أصوات مؤقتة مولّدة بالكود: واحد مختلف لكل سلاح إلى أن يُرفع مقطعه */
+      case 'w_sniper': this.hiss('weapon',5200,0.09,0.7,0,'highpass'); this.tone('weapon',190,38,0.42,0.55,'sawtooth'); this.hiss('weapon',1400,0.55,0.45,0.02); this.tone('weapon',900,300,0.05,0.2,'square',0.55); break;
       case 'w_ak': H(W,5200,0.03,0.6*v,0,'highpass'); H(W,2200,0.13,0.65*v); T(W,210,48,0.13,0.45*v,'square'); T(W,85,40,0.16,0.35*v,'sine'); H(W,800,0.34,0.22*v,0.03); break;
       case 'w_shotgun': H(W,5000,0.04,0.6*v,0,'highpass'); H(W,1400,0.4,0.95*v); T(W,110,26,0.42,0.65*v,'sine'); T(W,240,50,0.14,0.35*v,'square'); H(W,600,0.55,0.3*v,0.06); H(W,3200,0.05,0.22*v,0.52); H(W,1800,0.06,0.22*v,0.66); break;
       case 'w_rpg': H(W,3500,0.1,0.75*v); T(W,140,35,0.35,0.55*v,'sine'); H(W,900,1.1,0.65*v,0.04,'bandpass'); T(W,95,48,0.8,0.3*v,'sawtooth'); H(W,450,1.0,0.3*v,0.1); break;

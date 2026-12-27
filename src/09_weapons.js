@@ -1,11 +1,12 @@
-/* ===================== المعدات الستة (بترتيب الصور من 1 إلى 6) ===================== */
+/* ===================== المعدات الستة (بترتيب الصور من 1 إلى 6) وسلاح القنص ===================== */
 const WEAPONS={
   ak:{ n:['AK-47','AK-47'], num:1, dmg:24, vdmg:4, delay:0.1, mag:30, reload:2.1, speed:170, color:[1,0.8,0.35], kick:1.2, shake:0.015, spread:0.013, zoom:3, scope:'acog', sn:['منظار 4× بسهم أحمر','4x chevron'], muzzle:-0.78, auto:true },
   shotgun:{ n:['شوزن','Pump shotgun'], num:2, dmg:14, vdmg:1.5, pellets:8, delay:0.9, mag:6, reload:2.4, speed:110, color:[1,0.7,0.3], kick:3, shake:0.045, spread:0.06, zoom:1.4, scope:'holo', sn:['نقطة حمراء بحلقة','Holo ring'], muzzle:-0.72 },
   rpg:{ n:['RPG-7','RPG-7'], num:3, dmg:130, vdmg:420, delay:1, mag:1, reload:2.8, speed:48, gravity:2, splash:5, size:0.16, color:[1,0.6,0.2], kick:2.8, shake:0.055, spread:0, zoom:2.5, scope:'pgo', sn:['منظار قاذف أخضر مع المسافة','Launcher optic'], muzzle:-0.92, kind:'rocket' },
   at4:{ n:['AT4','AT4'], num:4, dmg:150, vdmg:500, delay:1.2, mag:1, reload:3.6, speed:70, gravity:1.5, splash:4.2, size:0.14, color:[1,0.75,0.35], kick:3.2, shake:0.06, spread:0, zoom:2, scope:'ring', sn:['حلقات برتقالية مع المسافة','Ring sight'], muzzle:-0.62, kind:'rocket', slow:0.9 },
   grenade:{ n:['قنبلة M26','M26 grenade'], num:5, dmg:140, vdmg:220, delay:1.1, mag:4, reload:2.5, speed:21, gravity:14, splash:6, size:0.13, color:[0.3,0.36,0.2], kick:0, shake:0.01, spread:0, zoom:1.3, scope:'arc', sn:['أقواس رمي مع المسافة','Throw sight'], muzzle:-0.4, kind:'grenade' },
-  minigun:{ n:['ميني كن','Minigun'], num:6, dmg:13, vdmg:3, delay:0.055, mag:150, reload:4.2, speed:170, color:[1,0.85,0.4], kick:0.45, shake:0.011, spread:0.032, zoom:1.8, scope:'web', sn:['شبكة دائرية مضادة','Spider ring'], muzzle:-0.93, auto:true, slow:0.72, spin:0.35 }
+  minigun:{ n:['ميني كن','Minigun'], num:6, dmg:13, vdmg:3, delay:0.055, mag:150, reload:4.2, speed:170, color:[1,0.85,0.4], kick:0.45, shake:0.011, spread:0.032, zoom:1.8, scope:'web', sn:['شبكة دائرية مضادة','Spider ring'], muzzle:-0.93, auto:true, slow:0.72, spin:0.35 },
+  sniper:{ n:['قنّاص M24','M24 sniper'], num:7, dmg:92, vdmg:10, delay:1.5, mag:5, reload:3.4, speed:340, color:[1,0.9,0.6], kick:3.4, shake:0.05, spread:0.05, ads:0.02, zoom:1.6, scope:'iron', sn:['تصويب حديدي','Iron sights'], muzzle:-1.12, slow:0.92, range:500 }
 };
 for(const [id,w] of Object.entries(WEAPONS)){ w.id=id; w.gravity=w.gravity||0; w.splash=w.splash||0; w.size=w.size||0.045; w.pellets=w.pellets||1; }
 const WEAPON_IDS=Object.keys(WEAPONS);
@@ -83,6 +84,18 @@ function weaponGeo(id,skin){
       tube([0,0.116,0],[0.04,0.1,0],gun,0.008,m); tube([0.04,0.1,0],[0.068,0.03,0],gun,0.008,m); tube([0.068,0.03,0],[0.066,-0.045,0],gun,0.008,m);
       for(let i=0;i<10;i++){ const a=i*0.628, b=(i+1)*0.628; tube([-0.03+Math.cos(a)*0.026,0.105+Math.sin(a)*0.026,0.02],[-0.03+Math.cos(b)*0.026,0.105+Math.sin(b)*0.026,0.02],black,0.004,m); }
       break; }
+    case 'sniper': {
+      const stock=S.wood||[0.2,0.22,0.16], st2=stock.map(v=>v*0.75);
+      L(0.04,[[-1.08,0.016],[-0.3,0.02]],gun); L(0.04,[[-1.14,0.026],[-1.08,0.026],[-1.075,0.018]],black); L(0.04,[[-1.141,0.01],[-1.14,0.01]],[0.01,0.01,0.01],0);
+      X([[-0.3,0.0],[-0.3,0.066],[0.05,0.066],[0.08,0.03],[0.07,0.0]],0.052,metal,8,0.012); B(0,0.072,-0.12,0.024,0.008,0.3,gun);
+      X([[-0.62,-0.03],[-0.62,0.028],[0.05,0.02],[0.12,-0.02],[0.05,-0.045]],0.062,stock,5,0.016);
+      X([[0.08,0.03],[0.2,0.022],[0.26,0.05],[0.46,0.05],[0.47,-0.13],[0.4,-0.13],[0.24,-0.07],[0.08,-0.04]],0.052,stock,5,0.016); B(0,-0.04,0.472,0.058,0.19,0.014,black);
+      X([[0.02,-0.035],[0.1,-0.03],[0.12,-0.13],[0.07,-0.14]],0.042,st2,5,0.012); trigger();
+      tube([0.02,0.035,0.0],[0.075,0.02,0.02],silver,0.007); g.ball(0.08,0.016,0.023,0.015,0.015,0.015,black,8,8);
+      for(const x of [-0.025,0.025]) tube([x,-0.02,-0.56],[x*3.2,-0.14,-0.5],black,0.008);
+      B(0,0.072,-1.02,0.006,0.03,0.012,gun); B(0,0.07,-0.3,0.03,0.014,0.02,gun);
+      X([[-0.17,-0.03],[-0.09,-0.03],[-0.09,-0.1],[-0.165,-0.105]],0.038,gun,8,0.006,0,m);
+      break; }
     case 'minigun': {
       const k=S.metal||[0.06,0.06,0.07];
       for(let i=0;i<6;i++){ const a=i*1.0472, x=Math.cos(a)*0.043, y=Math.sin(a)*0.043; L(y,[[-0.84,0.013],[-0.2,0.013]],k,8,x,8,m); }
@@ -134,12 +147,12 @@ const Weapons={
     const side=Player.aim>0.5?0.02:0.17;
     let from=[0,1,2].map(i=>eye[i]+f[i]*0.7+right[i]*side-(i===1?0.13:0));
     const d0=from.map((v,i)=>v-eye[i]), l0=Math.hypot(...d0);
-    const aim=Combat.ray(eye,f,150,Player);
+    const range=w.range||150, aim=Combat.ray(eye,f,range,Player);
     if(Combat.ray(eye,d0.map(v=>v/l0),l0,Player) || (aim&&aim.t<1.4)) from=eye.slice();
-    const to=aim?aim.point:eye.map((v,i)=>v+f[i]*150);
+    const to=aim?aim.point:eye.map((v,i)=>v+f[i]*range);
     const d=to.map((v,i)=>v-from[i]), l=Math.hypot(...d);
     const col=colorOf(w);
-    const spread=w.spread*(w.pellets>1?1:(Player.aim>0.5?0.3:1)*(1+Player.moving*0.8));
+    const spread=w.ads!==undefined&&Player.aim>0.85?w.ads*0.04:w.spread*(w.pellets>1?1:(Player.aim>0.5?0.3:1)*(1+Player.moving*0.8));
     for(let p=0;p<w.pellets;p++){
       const vel=d.map(v=>(v/l+(Math.random()-0.5)*spread*2)*w.speed);
       if(w.gravity) vel[1]+=w.gravity*(l/w.speed)*0.5;
@@ -156,7 +169,7 @@ const Weapons={
 };
 
 /* ===================== اليدان والمعدات أمام الكاميرا (مجسمات وأنميشن) ===================== */
-const HANDS={ ak:[-0.005,-0.03,-0.38], shotgun:[-0.005,-0.02,-0.4], rpg:[-0.005,-0.1,-0.36], at4:[-0.01,-0.08,-0.33], grenade:[-0.1,-0.04,0.0], minigun:[-0.04,0.1,-0.17] };
+const HANDS={ sniper:[-0.005,-0.03,-0.4], ak:[-0.005,-0.03,-0.38], shotgun:[-0.005,-0.02,-0.4], rpg:[-0.005,-0.1,-0.36], at4:[-0.01,-0.08,-0.33], grenade:[-0.1,-0.04,0.0], minigun:[-0.04,0.1,-0.17] };
 const ViewModel={
   parts:{}, arms:{}, skin:null, kick:0, kickV:0, flash:0, swayX:0, swayY:0, runT:0, air:0, t:0,
   build(){
@@ -188,7 +201,7 @@ const ViewModel={
   },
   render(aspect){
     const W=Weapons, w=W.cfg, p=this.parts[w.id], m=Player.moving, r=ease(this.runT), idle=1-m, a=ease(Player.aim);
-    if(w.scope&&Player.aim>0.85) return;
+    if(Optics.sight(w)&&Player.aim>0.85) return;
     const bs=Math.sin(Player.bob), nade=w.kind==='grenade', mini=id=>w.id===id, bc=Math.abs(Math.cos(Player.bob)), still=1-a*0.8;
     let x=lerp(0.21,0,a)+this.swayX*still + bs*0.018*m*(1+r)*still, y=lerp(-0.235,-0.19,a)+this.swayY*still + (Math.sin(this.t*1.9)*0.006*idle - bc*0.018*m*(1+r))*still + this.air*still + Player.land*0.28, z=lerp(-0.56,-0.5,a);
     let rx=(this.swayY*1.2 + Math.sin(this.t*1.9+1)*0.008*idle)*still + this.air*0.9*still, ry=this.swayX*1.4*still, rz=bs*0.02*m*still;
@@ -215,7 +228,7 @@ const ViewModel={
     gl.uniformMatrix4fv(U.uVP,false,M.persp(aspect>1.2?0.95:1.2,aspect,0.02,10));
     gl.uniform3f(U.uEye,0,0,0); gl.uniform1f(U.uFogD,0); gl.uniform3f(U.uSun,0.35,0.8,0.48); gl.uniform1f(U.uShadow,0); gl.uniform1f(U.uSmapOn,0); gl.uniform1f(U.uRefl,1);
     const arms=this.arms[Match.mode==='tdm'?Player.team:'none'];
-    draw(p.body,base);
+    draw(p.body,base); Optics.draw(w.id,base);
     if(w.id==='minigun') draw(p.mag,M.chain(base,M.rz(this.barrel||0)));
     else if(w.id==='shotgun') draw(p.mag,M.mul(base,M.t(0,0,magZ+(W.cool>0.25&&W.cool<0.6?0.09:0))));
     else if(nade){ if(!thrown&&W.ammo[W.slot]>0) draw(p.mag,M.mul(base,M.t(0,magY+0.01,-0.03))); }

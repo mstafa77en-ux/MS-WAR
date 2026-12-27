@@ -37,6 +37,10 @@ button{font-family:var(--font);color:var(--ink);cursor:pointer}
 #scope{position:absolute;inset:0;pointer-events:none}
 #scope[data-k=acog]{background:radial-gradient(circle at center,transparent 0 calc(var(--vh,100vh)*.4),#05070c calc(var(--vh,100vh)*.405))}
 #scope[data-k=pgo]{background:radial-gradient(circle at center,rgba(40,90,40,.12) 0 calc(var(--vh,100vh)*.43),#05070c calc(var(--vh,100vh)*.435))}
+#scope[data-k=x3]{background:radial-gradient(circle at center,transparent 0 calc(var(--vh,100vh)*.42),#05070c calc(var(--vh,100vh)*.425))}
+#scope[data-k=x4]{background:radial-gradient(circle at center,transparent 0 calc(var(--vh,100vh)*.4),#05070c calc(var(--vh,100vh)*.405))}
+#scope[data-k=x6]{background:radial-gradient(circle at center,transparent 0 calc(var(--vh,100vh)*.4),#05070c calc(var(--vh,100vh)*.405))}
+#scope[data-k=x8]{background:radial-gradient(circle at center,rgba(20,40,60,.06) 0 calc(var(--vh,100vh)*.42),#000 calc(var(--vh,100vh)*.425))}
 #scope svg{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:calc(var(--vh,100vh)*.8);height:calc(var(--vh,100vh)*.8);overflow:hidden;filter:drop-shadow(0 0 1px #000)}
 #scope b{position:absolute;left:calc(50% + 34px);top:calc(50% - 30px);font-size:13px;color:#fff;text-shadow:0 0 3px #000,0 1px 2px #000;direction:ltr}
 .chip{position:absolute;background:var(--panel);border-radius:8px;padding:4px 10px;font-weight:700;font-size:13px;pointer-events:none;white-space:nowrap}
@@ -190,3 +194,20 @@ th,td{padding:4px 12px;border-bottom:1px solid #ffffff22} tr.me{background:rgba(
 #invite>div{display:flex;gap:10px;justify-content:center;margin-top:8px}
 #invYes{border-color:#3dff98;background:rgba(30,190,100,.45);font-size:15px;padding:9px 22px} #invNo{font-size:15px;padding:9px 22px}
 .sel{-webkit-user-select:text;user-select:text;letter-spacing:.05em}
+
+/* القائمة الرئيسية على طريقة ألعاب الباتل رويال: إعداد المباراة بجهة، وأزرار اللعب بالجهة الثانية */
+#menu{direction:rtl}
+#menu #prof{position:absolute;right:14px;top:10px;left:auto}
+#menu .logo{position:absolute;left:18px;top:8px;font-size:clamp(26px,6vw,44px)}
+#msetup{position:absolute;left:12px;bottom:10px;width:min(52%,400px);max-height:calc(100% - 66px);overflow-y:auto;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px 10px;touch-action:pan-y}
+.mrow{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:2px 0;font-size:12px}
+.mrow>div{display:flex;gap:4px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.mrow .opt{padding:5px 9px;font-size:12px;min-width:34px;min-height:30px}
+.mrow b{min-width:28px;text-align:center;font-size:15px;color:var(--amber)}
+#menu #nav{position:absolute;right:14px;bottom:12px;left:auto;top:auto;width:min(40%,290px);display:flex;flex-direction:column;gap:8px;transform:none}
+#menu #nav .big{width:100%;margin:0;padding:8px 6px;font-size:14px}
+#menu #nav .main{font-size:22px;padding:14px 6px}
+#menu #nav .rnd{background:linear-gradient(90deg,#2b6fd6,#3d9bff);border-color:var(--blue);font-size:18px;padding:11px 6px}
+.navg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#maploading{position:absolute;inset:0;z-index:9;display:flex;align-items:center;justify-content:center;background:rgba(5,9,18,.88);font-size:20px;font-weight:700}
+#scopes{display:flex;flex-wrap:wrap;gap:5px} #scopes .opt{font-size:13px;min-width:56px} #scopes small{font-size:10px;opacity:.75}

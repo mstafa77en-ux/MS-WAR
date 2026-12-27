@@ -37,6 +37,8 @@
     <button class="btn" id="pause">❚❚</button>
   </div>
 
+  <div id="maploading" hidden><span data-t="loadingMap"></span></div>
+
   <div class="screen show" id="loading">
     <div class="logo"><span>MS WAR</span></div>
     <div class="bar"><u id="lbar"></u></div>
@@ -47,13 +49,16 @@
   <div class="screen" id="menu">
     <div id="prof"><input type="text" id="pname" maxlength="14" aria-label="name"><div><b id="plevel"></b><div class="bar"><u id="pbar"></u></div><span id="pxp"></span></div></div>
     <div class="logo"><span>MS WAR</span></div>
+    <div id="msetup"></div>
     <div id="nav">
-      <button class="big main" id="bQuick" data-t="quick"></button>
-      <button class="big" id="bOnline" data-t="online"></button>
-      <button class="big" id="bConq" data-t="conquest"></button>
-      <button class="big" id="bTrain" data-t="training"></button>
-      <button class="big" id="bLoad" data-t="loadout"></button>
-      <button class="big" id="bSet" data-t="settings"></button>
+      <button class="big main" id="bQuick" data-t="play"></button>
+      <button class="big rnd" id="bRandom" data-t="quickm"></button>
+      <div class="navg">
+        <button class="big" id="bOnline" data-t="rooms"></button>
+        <button class="big" id="bLoad" data-t="loadout"></button>
+        <button class="big" id="bTrain" data-t="training"></button>
+        <button class="big" id="bSet" data-t="settings"></button>
+      </div>
     </div>
   </div>
 
@@ -66,7 +71,7 @@
       <button class="card" id="t_blue" style="border-color:var(--blue)"><b style="color:var(--blue)">═</b><span data-t="blue"></span></button>
     </div>
     <div id="tmode"></div>
-    <div id="tcfg"></div>
+    
   </div></div>
 
   <div class="screen" id="loadout">
@@ -74,6 +79,7 @@
     <div id="lside">
       <button class="opt" id="lBack" data-t="back"></button>
       <div id="slots"></div><div id="wlist"></div>
+      <h3 data-t="scope"></h3><div id="scopes"></div><small id="scnote"></small>
       <h3 data-t="skin"></h3><div id="skins"></div>
       <h3 data-t="fx"></h3><div id="fxs"></div>
     </div>
@@ -91,11 +97,12 @@
     <p><button class="big main" id="oCreate" data-t="create"></button></p>
     <div class="row"><span data-t="code"></span><div><input type="text" id="ocode" maxlength="4" autocomplete="off" autocapitalize="characters" dir="ltr"><button class="opt" id="oJoin" data-t="join"></button></div></div>
     <div id="nstatus" role="status"></div>
+    <small data-t="onlineNote"></small>
   </div></div>
 
   <div class="screen" id="lobby"><div class="sheet">
     <button class="opt backb" id="lLeave" data-t="leave"></button>
-    <div data-t="code"></div><div id="lcode" dir="ltr"></div>
+    <div data-t="code"></div><div id="lcode" dir="ltr"></div><small id="linfo"></small>
     <div class="cards">
       <div class="card" style="border-color:var(--red)"><button class="opt" id="j_red" data-t="red"></button><div id="l_red"></div></div>
       <div class="card" style="border-color:var(--blue)"><button class="opt" id="j_blue" data-t="blue"></button><div id="l_blue"></div></div>

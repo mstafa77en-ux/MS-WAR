@@ -1,7 +1,7 @@
 /* ===================== حلقة اللعبة والرسم ===================== */
 const Game={
   state:'loading', scale:1, last:0, frames:0, ft:0, time:0, fov:1.25,
-  quality(){ return {low:{q:0,max:0.85,fog:0.0068,detail:30,refl:0,clouds:0,smap:0,aniso:1},medium:{q:1,max:1.2,fog:0.0062,detail:60,refl:1,clouds:1,smap:1024,aniso:4},high:{q:2,max:1.7,fog:0.0056,detail:120,refl:1,clouds:1,smap:2048,aniso:8}}[Settings.d.quality]; },
+  quality(){ return {low:{q:0,max:0.85,fog:0.0068,detail:30,view:0.8,refl:0,clouds:0,smap:0,aniso:1},medium:{q:1,max:1.2,fog:0.0062,detail:60,view:1,refl:1,clouds:1,smap:1024,aniso:4},high:{q:2,max:1.7,fog:0.0056,detail:120,view:1.3,refl:1,clouds:1,smap:2048,aniso:8}}[Settings.d.quality]; },
   applyQuality(){ useQuality(this.quality().q); Textures.sharpen(this.quality().aniso); this.scale=Math.min(window.devicePixelRatio||1,this.quality().max); this.resize(); },
   resize(){
     const W=window.innerWidth, H=window.innerHeight; rotated=H>W;
@@ -15,8 +15,8 @@ const Game={
   /* الكاميرا: داخل اللعب من عين اللاعب، وفي القائمة تحليق بطيء فوق المدينة */
   camera(){
     if(this.shot) return this.shot;
-    if(Match.mode==='demo'){ const a=this.time*0.06; const x=Math.sin(a)*48, z=Math.cos(a)*48; return {x,y:17+Math.sin(a*2.3)*4,z,yaw:a+0.18,pitch:-0.3,roll:0,fov:1.05}; }
-    const c=Player.camera(); if(!Player.vehicle) c.fov=lerp(Player.running?1.34:1.25,1.25/Weapons.cfg.zoom,ease(Player.aim)); return c;
+    if(Match.mode==='demo'){ const a=this.time*0.06; const x=Math.sin(a)*48, z=Math.cos(a)*48; return {x,y:(World.name==='snow'?24:17)+Math.sin(a*2.3)*4,z,yaw:a+0.18,pitch:-0.3,roll:0,fov:1.05}; }
+    const c=Player.camera(); if(!Player.vehicle) c.fov=lerp(Player.running?1.34:1.25,1.25/Optics.zoom(Weapons.cfg),ease(Player.aim)); return c;
   },
   render(dt){
     const aspect=VW/VH, q=this.quality();
@@ -24,7 +24,7 @@ const Game={
     if(this.state==='loadout'||(this.state==='menu'&&UI.screen==='loadout')) return this.renderPreview(aspect);
     const cam=this.camera(), sun=World.sun, fog=World.fog;
     useQuality(q.q);
-    const sm=q.smap&&Settings.d.shadows&&HIGHP?SunMap.get(q.smap):null;
+    const sm=q.smap&&Settings.d.shadows&&HIGHP?SunMap.get(q.smap,cam.x,cam.z):null;
     gl.viewport(0,0,canvas.width,canvas.height);
     Stats.draws=0; Stats.tris=0;
     this.fov=approach(this.fov,cam.fov,14,dt||0.016);
@@ -38,19 +38,20 @@ const Game={
     gl.uniform3fv(SU.uF,f); gl.uniform3fv(SU.uR,r); gl.uniform3fv(SU.uU,u); gl.uniform3fv(SU.uSun,sun); gl.uniform3fv(SU.uFog,fog); gl.uniform2f(SU.uT,tn*aspect,tn); gl.uniform1f(SU.uClouds,q.clouds); gl.uniform1f(SU.uTime,this.time);
     gl.drawArrays(gl.TRIANGLES,0,3);
     gl.useProgram(prog); for(const a of Object.values(A)) gl.enableVertexAttribArray(a); gl.enable(gl.DEPTH_TEST);
-    const view=M.chain(M.rz(-cam.roll),M.rx(-cam.pitch),M.ry(-cam.yaw),M.t(-cam.x,-cam.y,-cam.z)), vp=M.mul(M.persp(vfov,aspect,0.1,520),view);
+    const view=M.chain(M.rz(-cam.roll),M.rx(-cam.pitch),M.ry(-cam.yaw),M.t(-cam.x,-cam.y,-cam.z)), vp=M.mul(M.persp(vfov,aspect,0.12,900),view);
     gl.uniformMatrix4fv(U.uVP,false,vp);
-    gl.uniform3f(U.uEye,cam.x,cam.y,cam.z); gl.uniform3fv(U.uSun,sun); gl.uniform3fv(U.uFog,fog); gl.uniform1f(U.uFogD,q.fog);
+    gl.uniform3f(U.uEye,cam.x,cam.y,cam.z); gl.uniform3fv(U.uSun,sun); gl.uniform3fv(U.uFog,fog); gl.uniform1f(U.uFogD,q.fog*World.fogK);
     gl.uniform1f(U.uRefl,q.refl||Settings.d.models!=='low'?1:0); gl.uniform1f(U.uShadow,Settings.d.shadows?0.78:0); gl.uniform1f(U.uHalf,World.HALF);
     gl.uniform1f(U.uSmapOn,sm&&sm.ok?1:0);
     if(sm&&sm.ok){ gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D,sm.tex); gl.activeTexture(gl.TEXTURE0); gl.uniformMatrix4fv(U.uL,false,sm.m); gl.uniform1f(U.uTexel,1/sm.size); }
-    World.render(vp,cam,Settings.d.models==='high'?Math.max(q.detail,60):q.detail);
+    World.render(vp,cam,Settings.d.models==='high'?Math.max(q.detail,60):q.detail,q.view);
     Vehicles.render(cam);
     if(Match.mode!=='demo') Pad.render();
     if(Match.mode==='conquest') Conquest.render(cam);
     if(Settings.d.shadows){ blend(true); for(const a of Match.bots) if(a.alive&&Math.hypot(a.x-cam.x,a.z-cam.z)<60) Soldiers.shadowAt(a.x,a.y,a.z); blend(false); }
     if(Match.mode==='training') Targets.render();
-    for(const b of Match.bots) b.render();
+    const reach=World.view*q.view, fx=-Math.sin(cam.yaw), fz=-Math.cos(cam.yaw);
+    for(const b of Match.bots){ const dx=b.x-cam.x, dz=b.z-cam.z, d=Math.hypot(dx,dz); if(d>reach||(d>12&&dx*fx+dz*fz<d*0.25)) continue; b.render(); }
     if(this.extra) this.extra();
     FX.render();
     Vehicles.renderTrails();
@@ -70,7 +71,7 @@ const Game={
     /* نزيح المجسم لمنتصف المساحة الظاهرة يسار قائمة الاختيار */
     const shift=-Math.tan(0.425)*aspect*Math.min(0.44,340/VW)*P.dist*(w.kind==='grenade'?0.45:1);
     const m=M.chain(M.t(shift,0,-P.dist*(w.kind==='grenade'?0.45:1)),M.rx(P.pitch),M.ry(P.yaw+1.57),M.t(0,0,center));
-    draw(ViewModel.parts[P.id].body,m); draw(ViewModel.parts[P.id].mag,m);
+    draw(ViewModel.parts[P.id].body,m); draw(ViewModel.parts[P.id].mag,m); Optics.draw(P.id,m);
   },
   step(dt){
     this.time+=dt;
@@ -103,7 +104,7 @@ const Game={
   async boot(){
     Settings.load(); Profile.load(); UI.translate();
     const steps=[
-      ['textures',()=>Textures.build()], ['city',()=>World.build()], ['vehicles',()=>Vehicles.build()], ['weapons',()=>ViewModel.build()], ['controls',()=>Conquest.build()], ['teams',()=>Soldiers.build()],
+      ['textures',()=>Textures.build()], ['city',()=>{ const m=MAPS[Profile.d.map]?Profile.d.map:'city'; World.name=m; if(m==='desert') World.buildDesert(); else if(m==='snow') World.buildSnow(); else World.build(); World.loadedMap=m; }], ['vehicles',()=>Vehicles.build()], ['weapons',()=>ViewModel.build()], ['controls',()=>Conquest.build()], ['teams',()=>Soldiers.build()],
       ['targets',()=>Targets.build()], ['controls',()=>{ Input.init(); HudEdit.init(); UI.init(); }], ['match',()=>Match.demo()], ['sounds',()=>Clips.load()]
     ];
     const wait=()=>new Promise(r=>setTimeout(r,60));

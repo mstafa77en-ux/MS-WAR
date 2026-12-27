@@ -26,7 +26,7 @@ const Pad={
     const list=World.spawns[team], bx=list.reduce((a,s)=>a+s[0],0)/list.length, bz=list.reduce((a,s)=>a+s[1],0)/list.length, m=team==='red'?1:-1, lim=World.HALF-10;
     for(let r=6;r<70;r+=2) for(let k=0;k<24;k++){
       const a=k*Math.PI/12, x=Math.round(bx+Math.cos(a)*r*m), z=Math.round(bz+Math.sin(a)*r);
-      if(Math.abs(x)>lim||Math.abs(z)>lim||World.hitsBox(x-7,0.4,z-6,x+7,3,z+6)) continue;
+      if(Math.abs(x)>lim||Math.abs(z)>lim||World.height(x,z)>0.3||World.hitsBox(x-7,0.4,z-6,x+7,3,z+6)) continue;
       if(Vehicles.all.some(v=>!v.stored&&Math.hypot(v.x-x,v.z-z)<13)) continue;
       return {x,z};
     }
@@ -39,21 +39,21 @@ const Pad={
     for(const team of ['red','blue']) this.pos[team]=this.find(team);
     World.dynamic=dyn;
   },
-  count(kind,team=Player.team){ return Vehicles.all.filter(v=>v.stored&&v.kind===kind&&v.team===team).length; },
+  count(kind,team=Player.team){ return Vehicles.all.filter(v=>v.stored&&!v.off&&v.kind===kind&&v.team===team).length; },
   /* إظهار مركبة من المخزن على المربع */
   deploy(v){
     const p=this.pos[v.team]; if(!p) return;
     const yaw=v.team==='red'?-Math.PI/2:Math.PI/2;
     /* حطام قديم فوق المربع يُزال */
     for(const q of Vehicles.all) if(q.dead&&!q.stored&&Math.hypot(q.x-p.x,q.z-p.z)<7){ q.stored=true; World.dynamic=World.dynamic.filter(b=>b.owner!==q); }
-    Object.assign(v,{stored:false,dead:false,empty:true,driver:null,hp:v.max,x:p.x,z:p.z,yaw,y:v.kind==='tank'?0:1.75,state:v.kind==='tank'?'ground':'parked',speed:0,v:0,turret:0,pitch:0,roll:0,deadT:0,net:null,home:{x:p.x,z:p.z,yaw}});
+    Object.assign(v,{stored:false,dead:false,empty:true,driver:null,hp:v.max,x:p.x,z:p.z,yaw,y:World.height(p.x,p.z)+(v.kind==='tank'?0:1.75),state:v.kind==='tank'?'ground':'parked',speed:0,v:0,turret:0,pitch:0,roll:0,deadT:0,net:null,home:{x:p.x,z:p.z,yaw}});
     v.trail.length=0;
     if(v.kind==='tank'){ Vehicles.placeBoxes(v); World.dynamic.push(...v.boxes); }
     FX.burst([v.x,1.5,v.z],[0,1,0],[1,0.85,0.3],30,9);
   },
   busy(){ const p=this.pos[Player.team]; return !p||Vehicles.all.some(v=>!v.stored&&!v.dead&&Math.hypot(v.x-p.x,v.z-p.z)<7); },
   choose(kind){
-    const v=Vehicles.all.find(q=>q.stored&&q.kind===kind&&q.team===Player.team);
+    const v=Vehicles.all.find(q=>q.stored&&!q.off&&q.kind===kind&&q.team===Player.team);
     if(!v) return this.message('padNone');
     if(this.busy()) return this.message('padBusy');
     Sound.play('reload');
@@ -65,14 +65,14 @@ const Pad={
     this.deploy(v);
     /* على بعد كافٍ لرؤية المركبة كاملة، وضمن مسافة زر الركوب */
     const h=Player.half, far=[[0,1],[0,-1],[-1,0],[1,0]].map(([ax,az])=>[v.x+ax*6.2,v.z+az*6.2]).find(([x,z])=>!World.hitsBox(x-h,0.05,z-h,x+h,1.8,z+h));
-    const s=far||Vehicles.exitSpot(v); if(s){ Player.x=s[0]; Player.z=s[1]; Player.y=0.001; Player.vx=Player.vz=0; Player.yaw=Math.atan2(-(v.x-s[0]),-(v.z-s[1])); Player.pitch=0; }
+    const s=far||Vehicles.exitSpot(v); if(s){ Player.x=s[0]; Player.z=s[1]; Player.y=World.height(s[0],s[1])+0.001; Player.vx=Player.vz=0; Player.yaw=Math.atan2(-(v.x-s[0]),-(v.z-s[1])); Player.pitch=0; }
   },
   message(k){ $('vmsg').textContent=t(k); this.msgT=2.5; },
   show(){ this.open=true; $('vmsg').textContent=''; this.fill(); $('vmenu').hidden=false; },
   close(){ this.open=false; $('vmenu').hidden=true; },
   fill(){ for(const kind of ['tank','jet']){ const n=this.count(kind), b=$('v_'+kind), s=t(kind)+' ×'+n; if(b.textContent!==s) b.textContent=s; b.disabled=!n; } },
   update(dt){
-    const p=this.pos[Player.team], on=!!p&&Game.state==='play'&&Player.alive&&!Player.vehicle&&Math.abs(Player.x-p.x)<this.HALF&&Math.abs(Player.z-p.z)<this.HALF&&Player.y<1.5;
+    const p=this.pos[Player.team], on=!!p&&Game.state==='play'&&Player.alive&&!Player.vehicle&&Math.abs(Player.x-p.x)<this.HALF&&Math.abs(Player.z-p.z)<this.HALF&&Player.y<1.5+World.height(p.x,p.z);
     if(on&&!this.inside) this.show(); else if(!on&&this.open) this.close();
     this.inside=on;
     if(this.open){ this.fill(); if(this.msgT>0&&(this.msgT-=dt)<=0) $('vmsg').textContent=''; }
