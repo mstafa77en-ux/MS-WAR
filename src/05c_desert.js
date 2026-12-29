@@ -105,6 +105,7 @@ Object.assign(World,{
       g.box(i,h1+0.6,s*(H+4),15,1.4,4,tint(0.64),3); g.box(s*(H+4),h2+0.6,i,4,1.4,15,tint(0.64),3); }
     for(let i=0;i<60;i++){ const a=i/60*6.283, r=rnd(H+90,H+190), hh=rnd(18,48); g.lathe(Math.cos(a)*r,0,Math.sin(a)*r,[[0,rnd(30,55)],[hh*0.6,rnd(18,28)],[hh,rnd(8,15)],[hh+0.1,0.1]],[0.64,0.46,0.34],3,9,1,1,'y'); }
     this.desertOuter(g,gd,rnd,pick,ruin,road,open);
+    this.desertWrecks(g,gd);
     this.finish(g,gd);
   }
 });

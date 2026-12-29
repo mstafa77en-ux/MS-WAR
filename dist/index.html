@@ -45,9 +45,13 @@ button{font-family:var(--font);color:var(--ink);cursor:pointer}
 #dir{position:absolute;left:50%;top:50%;width:0;height:0;opacity:0;pointer-events:none}
 #dir::after{content:"";position:absolute;left:-16px;top:-78px;border:16px solid transparent;border-top:0;border-bottom:18px solid var(--red)}
 #scope{position:absolute;inset:0;pointer-events:none}
+/* تظليل سينمائي خفيف لحواف الشاشة بلون كل خريطة */
+#vig{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 58%,var(--vg,rgba(8,12,24,.34)) 100%)}
+#vig.desert{--vg:rgba(58,30,6,.34)} #vig.snow{--vg:rgba(16,30,56,.3)} #vig.rain{--vg:rgba(6,12,24,.5)}
 /* عدسة التكبير: دائرة أنيقة وتعتيم خفيف خارجها، بدون حجب الواجهة */
 #scope{background:radial-gradient(circle at center,transparent 0 calc(var(--vh,100vh)*.31),rgba(4,8,16,.3) calc(var(--vh,100vh)*.52))}
 #scope svg{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:calc(var(--vh,100vh)*.62);height:calc(var(--vh,100vh)*.62);overflow:visible;filter:drop-shadow(0 0 1px #000)}
+#scope.pip{background:none} #scope.pip svg{width:var(--lens);height:var(--lens);filter:none}
 #scope b{position:absolute;left:calc(50% + 34px);top:calc(50% - 30px);font-size:13px;color:#fff;text-shadow:0 0 3px #000,0 1px 2px #000;direction:ltr}
 .chip{position:absolute;background:var(--panel);border-radius:8px;padding:4px 10px;font-weight:700;font-size:13px;pointer-events:none;white-space:nowrap}
 #board{left:50%;top:8px;transform:translateX(-50%);display:flex;gap:14px;align-items:center;font-size:20px;direction:ltr}
@@ -236,7 +240,7 @@ th,td{padding:4px 12px;border-bottom:1px solid #ffffff22} tr.me{background:rgba(
   <canvas id="gl"></canvas>
   <div id="hud" hidden>
     <div id="shock"></div><div id="flash"></div><div id="glow"></div><div id="vmarks"></div><div id="zmarks" hidden></div>
-    <div id="hurt"></div><div id="dir"></div><div id="scope" hidden></div><div id="tags"></div>
+    <div id="vig"></div><div id="hurt"></div><div id="dir"></div><div id="scope" hidden></div><div id="tags"></div>
     <div id="cross"><i></i><i></i><i></i><i></i><i></i></div><div id="hit"></div>
     <div class="chip" id="fps"></div>
     <div id="feed"></div>
@@ -382,7 +386,7 @@ th,td{padding:4px 12px;border-bottom:1px solid #ffffff22} tr.me{background:rgba(
 </div>
 <script>
 window.CLIP_DATA={};
-window.APP_VER=10;
+window.APP_VER=11;
 'use strict';
 /* MS WAR — الإعدادات العامة للعب */
 const CONFIG={ walkSpeed:4.6, runSpeed:7.8, jumpSpeed:6.9, gravity:17, lookSpeed:0.0052, stepHeight:0.42 };
@@ -408,7 +412,7 @@ const M = {
 
 /* ===================== محرك الرسم (WebGL): خامات، لمعان وخشونة، ظلال ناعمة، ضباب ===================== */
 const canvas=$('gl');
-const gl=canvas.getContext('webgl',{antialias:true,alpha:false,powerPreference:'high-performance'});
+const gl=canvas.getContext('webgl',{antialias:true,alpha:false,stencil:true,powerPreference:'high-performance'});
 if(!gl){ $('lpct').textContent='هذا المتصفح لا يدعم WebGL'; throw new Error('no webgl'); }
 /* أرقام الخامات: 0 عادي، 1 مضيء، 2 طابوق، 3 تراب، 4 خرسانة، 5 خشب، 6 صفيح، 7 إسفلت، 8 معدن مطلي، 9 زجاج، 10 عشب، 11 ظل ناعم، 12 دخان تكاثف */
 const VS=`attribute vec3 p; attribute vec3 n; attribute vec3 c; attribute float m;
@@ -420,7 +424,7 @@ precision highp float;
 precision mediump float;
 #endif
 varying vec3 vP,vN,vC,vO; varying float vm;
-uniform vec3 uEye,uSun,uFog; uniform float uFogD,uAlpha,uFlash,uTexOn,uScale,uRefl,uShadow,uHalf;
+uniform vec3 uEye,uSun,uFog,uSunC,uAmb; uniform float uWet, uFogD,uAlpha,uFlash,uTexOn,uScale,uRefl,uShadow,uHalf;
 uniform sampler2D uTex,uLight;
 #if Q>0
 uniform sampler2D uSmap; uniform mat4 uL; uniform float uSmapOn,uTexel,uNB;
@@ -512,7 +516,9 @@ void main(){
   /* ضوء سماء أزرق من فوق، ونور مرتد دافئ من الأرض، وعتمة خفيفة أسفل الجدران */
   vec3 sky=mix(vec3(0.31,0.27,0.22),vec3(0.46,0.57,0.80),N.y*0.5+0.5);
   float ao=abs(N.y)<0.5&&vm<19.5?mix(0.74,1.0,smoothstep(0.0,1.5,vP.y)):1.0;
-  vec3 lit=col*(sky*(1.0-sh*0.3)*ao+vec3(1.22,1.0,0.70)*d*0.78);
+  float wet=uWet*step(0.7,N.y)*step(vm,19.5);
+  col*=1.0-0.3*wet;
+  vec3 lit=col*(sky*uAmb*(1.0-sh*0.3)*ao+uSunC*d*0.78);
   if(uRefl>0.0){
     lit+=vec3(1.0,0.9,0.7)*pow(max(dot(N,normalize(uSun+V)),0.0),gloss)*spec*(1.0-sh);
     if(refl>0.0){ vec3 R=reflect(-V,N);
@@ -520,6 +526,8 @@ void main(){
       float fr=0.25+0.75*pow(1.0-max(dot(N,V),0.0),3.0);
       lit=mix(lit,env,refl*fr); }
   }
+  /* أرض مبتلة تعكس السماء */
+  if(wet>0.0){ float fr=pow(1.0-max(dot(N,V),0.0),3.0), pud=smoothstep(0.55,0.75,noise(vP.xz*0.35)); lit=mix(lit,uFog*1.12,clamp(0.08+fr*0.6+pud*0.22,0.0,0.75)); }
   /* حافة ضوء تفصل المعدات عن الخلفية */
   if(vm>19.5) lit+=vec3(0.42,0.52,0.72)*pow(1.0-max(dot(N,V),0.0),3.0)*0.3*(N.y*0.5+0.5);
   /* تدرج سينمائي: تباين ولون أغنى بدون حرق الإضاءة */
@@ -545,7 +553,7 @@ function program(vs,fs,attrs){
 /* ثلاث نسخ من المظلّل: خفيفة ومتوسطة وعالية، حتى لا يدفع الموبايل الضعيف ثمن المؤثرات */
 const HIGHP=gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER,gl.HIGH_FLOAT).precision>0;
 const A={p:0,n:1,c:2,m:3};
-const UNIFORMS=['uVP','uM','uEye','uSun','uFog','uFogD','uAlpha','uFlash','uTexOn','uScale','uTex','uLight','uRefl','uShadow','uHalf','uSmap','uL','uSmapOn','uTexel','uNB'];
+const UNIFORMS=['uVP','uM','uEye','uSun','uFog','uFogD','uAlpha','uFlash','uTexOn','uScale','uTex','uLight','uRefl','uShadow','uHalf','uSmap','uL','uSmapOn','uTexel','uNB','uSunC','uAmb','uWet'];
 const variants={}; let prog, U;
 function useQuality(q){
   if(!HIGHP) q=0;
@@ -556,7 +564,7 @@ function useQuality(q){
 }
 useQuality(0);
 const skyProg=program(`attribute vec2 p; varying vec2 v; void main(){ v=p; gl_Position=vec4(p,0.0,1.0); }`,
-`precision mediump float; varying vec2 v; uniform vec3 uF,uR,uU,uSun,uFog; uniform vec2 uT; uniform float uClouds,uTime;
+`precision mediump float; varying vec2 v; uniform vec3 uF,uR,uU,uSun,uFog; uniform vec2 uT; uniform float uClouds,uTime,uOver;
 float h(vec2 p){ return fract(sin(dot(p,vec2(12.99,78.23)))*43758.5); }
 float noise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x), mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x), f.y); }
 void main(){ vec3 d=normalize(uF+uR*v.x*uT.x+uU*v.y*uT.y);
@@ -564,9 +572,10 @@ void main(){ vec3 d=normalize(uF+uR*v.x*uT.x+uU*v.y*uT.y);
  if(uClouds>0.5 && d.y>0.02){ vec2 q=d.xz/(d.y+0.18)*1.6+uTime*0.008;
    float n=noise(q)*0.55+noise(q*2.3)*0.3+noise(q*5.1)*0.15;
    c=mix(c,vec3(1.0,0.95,0.9),smoothstep(0.52,0.82,n)*clamp(d.y*5.0,0.0,1.0)*0.8); }
- float s=max(dot(d,uSun),0.0); c+=vec3(1.0,0.82,0.52)*(pow(s,700.0)*1.3+pow(s,10.0)*0.24);
+ if(uOver>0.0){ vec2 q=d.xz/(abs(d.y)+0.22)*1.2+uTime*0.015; float n=noise(q)*0.65+noise(q*2.7)*0.35; c=mix(c,uFog*(0.82+0.36*n),uOver*(uOver>0.5?1.0:smoothstep(0.0,0.3,d.y))); }
+ float s=max(dot(d,uSun),0.0); c+=vec3(1.0,0.82,0.52)*(pow(s,700.0)*1.3+pow(s,10.0)*0.24)*(1.0-uOver);
  gl_FragColor=vec4(c,1.0); }`);
-const SU={}; for(const n of ['uF','uR','uU','uSun','uFog','uT','uClouds','uTime']) SU[n]=gl.getUniformLocation(skyProg,n);
+const SU={}; for(const n of ['uF','uR','uU','uSun','uFog','uT','uClouds','uTime','uOver']) SU[n]=gl.getUniformLocation(skyProg,n);
 const skyP=gl.getAttribLocation(skyProg,'p');
 const skyBuf=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,skyBuf); gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
 gl.useProgram(prog);
@@ -776,6 +785,7 @@ const World={
     this.decor(g,solid,flat);
     this.districts(g,gd,solid,flat,building,crate,barrier);
     this.outer(g,gd);
+    this.cityWrecks(g,gd);
     this.finish(g,gd);
 
 
@@ -1162,6 +1172,7 @@ Object.assign(World,{
       g.box(i,h1+0.6,s*(H+4),15,1.4,4,tint(0.64),3); g.box(s*(H+4),h2+0.6,i,4,1.4,15,tint(0.64),3); }
     for(let i=0;i<60;i++){ const a=i/60*6.283, r=rnd(H+90,H+190), hh=rnd(18,48); g.lathe(Math.cos(a)*r,0,Math.sin(a)*r,[[0,rnd(30,55)],[hh*0.6,rnd(18,28)],[hh,rnd(8,15)],[hh+0.1,0.1]],[0.64,0.46,0.34],3,9,1,1,'y'); }
     this.desertOuter(g,gd,rnd,pick,ruin,road,open);
+    this.desertWrecks(g,gd);
     this.finish(g,gd);
   }
 });
@@ -1174,7 +1185,7 @@ Object.assign(World,{
   dispose(){
     for(const c of this.chunks) if(c.mesh) gl.deleteBuffer(c.mesh.b);
     if(this.lightmap) gl.deleteTexture(this.lightmap); if(this.smap) gl.deleteTexture(this.smap.tex);
-    this.lightmap=this.smap=null; this.colliders=[]; this.chunks=[]; this.boxes=[]; this.surfaces=[]; this.targets=[]; this.dynamic=[]; this.stations=[]; this.ruins=[]; this.grid=this.nav=null; this.terr=null; this.veh=null; this.zones=[]; this.fogK=1; this.loadedMap=null;
+    this.lightmap=this.smap=null; this.colliders=[]; this.chunks=[]; this.boxes=[]; this.surfaces=[]; this.targets=[]; this.dynamic=[]; this.stations=[]; this.burns=[]; this.ruins=[]; this.grid=this.nav=null; this.terr=null; this.veh=null; this.zones=[]; this.fogK=1; this.loadedMap=null;
   },
   load(name){
     if(!MAPS[name]) name='city';
@@ -1322,6 +1333,7 @@ Object.assign(World,{
     for(const q of this.zones) for(const [dx,dz] of [[-7,4],[7,-4],[2,9]]) if(clear(q.x+dx,q.z+dz,1.6)){ solid(q.x+dx,0,q.z+dz,2.6,1.05,0.8,[0.6,0.54,0.42],3); gd.box(q.x+dx,1.14,q.z+dz,2.4,0.18,0.9,snow,3); }
     for(let i=0;i<40;i++){ const p=place(3,0.2); if(!p) continue; const c=pick([[0.3,0.2,0.14],[0.2,0.22,0.24],[0.45,0.1,0.08]]); solid(p[0],0.25,p[2],3.6,0.65,1.8,c,8); g.box(p[0]-0.2,1.15,p[2],1.7,0.55,1.7,c.map(v=>v*0.7),8); gd.box(p[0]-0.2,1.47,p[2],1.8,0.1,1.8,snow,3); for(const a of [-1.2,1.2]) for(const b of [-0.95,0.95]) gd.cyl(p[0]+a,0.3,p[2]+b,0.33,0.22,[0.06,0.06,0.06],0,'z',7); }
     for(let x=-390;x<=390;x+=30){ if(flats.some(f=>Math.hypot(x-f[0],9-f[1])<20)) continue; solid(x,0,9,0.28,6.5,0.28,[0.36,0.26,0.16],5); gd.box(x,6.2,9,0.14,0.12,2,[0.32,0.22,0.14],5); }
+    this.snowWrecks(g,gd,(x,z)=>Math.min(...roads.map(q=>segD(x,z,q))));
     this.finish(g,gd);
     this.terrainMesh();
   },
@@ -1340,6 +1352,161 @@ Object.assign(World,{
     }
   }
 });
+
+/* ===================== أجواء الخرائط: حطام محترق، ثلج وغبار وأوراق ومطر، دخان ونار، وإضاءة كل خريطة ===================== */
+/* ---------- الحطام: سيارات ودبابات وطائرات محروقة (مواقع ثابتة لكل خريطة، لها تصادم وظل) ---------- */
+Object.assign(World,{
+  burns:[],
+  wrecks(g,gd,o){
+    let seed=o.seed; const rnd=(a=0,b=1)=>{ seed=(seed*1664525+1013904223)>>>0; return a+(b-a)*(seed/4294967296); };
+    const C=this.colliders, char=[0.085,0.075,0.07], soot=[0.16,0.14,0.13], rust=[0.27,0.14,0.08], ash=[0.11,0.1,0.09];
+    this.burns=[];
+    const col=(x,y,z,sx,sy,sz)=>{ this.boxes.push([x,y,z,sx,sy,sz]); C.push({min:[x-sx/2,y,z-sz/2],max:[x+sx/2,y+sy,z+sz/2]}); };
+    const free=(x,z,hx,hz)=>{
+      if(o.avoid&&o.avoid(x,z,Math.max(hx,hz))) return false;
+      const near=(p,r)=>p.some(q=>Math.hypot(q[0]-x,q[1]-z)<r+Math.max(hx,hz));
+      if(near((this.zones||[]).map(q=>[q.x,q.z]),10)||near((this.stations||[]).map(q=>[q.x,q.z]),5)||near(this.spawns.red,12)||near(this.spawns.blue,12)) return false;
+      const veh=this.veh||{tank:Vehicles.TANK_AT,jet:Vehicles.JET_AT}, spots=[...veh.tank,...veh.jet]; if(near(spots,8)||near(spots.map(q=>[-q[0],q[1]]),8)) return false;
+      for(const s of [-1,1]) for(const dx of [-1,1]) for(const dz of [-1,1]) if(this.height(x+dx*hx,z+dz*hz)>0.12) return false;
+      return !C.some(b=>b.max[1]>0.06&&x+hx+1.6>b.min[0]&&x-hx-1.6<b.max[0]&&z+hz+1.6>b.min[2]&&z-hz-1.6<b.max[2]);
+    };
+    const scorch=(x,z,r)=>{ const n=10; for(let i=0;i<n;i++){ const a=i/n*6.283, b=(i+1)/n*6.283, ra=r*(0.8+0.35*Math.sin(i*2.7+x)), rb=r*(0.8+0.35*Math.sin((i+1)%n*2.7+x)); g.tri([[x,0.05,z],[x+Math.cos(b)*rb,0.05,z+Math.sin(b)*rb],[x+Math.cos(a)*ra,0.05,z+Math.sin(a)*ra]],[0,1,0],ash,3); } };
+    const bits=(x,z,r,n)=>{ for(let i=0;i<n;i++){ const a=rnd(0,6.28), d=rnd(r*0.5,r), s=rnd(0.12,0.45); gd.box(0,0,0,s*1.6,s*0.3,s,rnd()<0.5?char:rust,8,false,M.chain(M.t(x+Math.cos(a)*d,s*0.18,z+Math.sin(a)*d),M.ry(rnd(0,6)),M.rz(rnd(-0.5,0.5)))); } };
+    const KINDS={
+      car(T,B){ B(0,0.62,0,1.9,0.55,4.1,rust); B(0,0.93,1.35,1.8,0.12,1.3,char,M.rx(0.22)); B(0,0.95,-1.55,1.8,0.1,0.9,soot);
+        for(const s of [-0.85,0.85]) for(const z of [-0.95,0.05,0.8]) B(s,1.22,z,0.09,0.62,0.09,char); B(0,1.55,-0.08,1.82,0.09,1.85,soot,M.rz(0.04));
+        B(0,0.98,-0.3,1.5,0.35,0.5,char); for(const [a,b,f] of [[-0.95,1.35,0],[0.95,1.35,0],[-0.95,-1.35,0],[0.95,-1.35,1]]) if(f) T.cyl(a+0.7,0.12,b-0.4,0.42,0.3,char,0,'y',10); else T.cyl(a,0.34,b,0.36,0.28,char,0,'x',10); },
+      tank(T,B){ for(const s of [-1.45,1.45]){ B(s,0.55,0,0.62,0.95,6.2,char); for(let i=-2;i<=2;i++) T.cyl(s*1.23,0.46,i*1.2,0.4,0.14,soot,8,'x',10); }
+        B(0,0.98,0,2.5,0.85,5.6,soot); B(0,1.28,2.6,2.5,0.5,1.1,rust,M.rx(0.45));
+        const tur=M.chain(M.t(0.35,1.82,-0.5),M.ry(0.7),M.rz(0.16),M.rx(-0.05)); T.box(0,0,0,2.2,0.75,2.6,char,8,false,tur); T.box(0,0.48,-0.4,0.9,0.22,0.9,soot,8,false,tur);
+        T.cyl(0,-0.02,2.5,0.14,2.5,soot,8,'z',10,tur); T.cyl(0,-0.34,4.2,0.14,1.3,rust,8,'z',10,M.chain(tur,M.rx(0.1))); T.box(-1.9,0.12,2.3,0.6,0.12,3,rust,8,false,M.ry(0.35)); },
+      plane(T,B){ const f=M.chain(M.t(0,1.05,0),M.rx(0.1),M.rz(0.09)); T.lathe(0,0,0,[[-4.6,0.45],[-3.4,0.85],[-0.8,1.0],[1.8,0.9],[3.8,0.5],[5.1,0.08]],soot,8,12,1,1,'z',f);
+        T.ball(0,0.75,1.9,0.5,0.45,1.2,char,9,10,f); T.cyl(0,0,-4.75,0.5,0.35,char,8,'z',12,f);
+        T.box(3.0,-0.25,-0.5,4.4,0.18,2.1,rust,8,false,M.chain(f,M.rz(-0.16),M.ry(0.25))); T.box(-1.9,-0.3,-0.4,2.0,0.2,1.9,char,8,false,M.chain(f,M.rz(0.2)));
+        T.box(-5.4,0.1,2.2,3.6,0.14,1.6,soot,8,false,M.chain(M.ry(0.9),M.rz(0.04))); T.box(0,1.45,-3.7,0.16,1.9,1.3,rust,8,false,M.chain(f,M.rx(-0.3))); for(const s of [-1,1]) T.box(s*1.5,0.1,-4,2,0.13,0.9,soot,8,false,M.chain(f,M.ry(s*0.35))); }
+    };
+    /* الأبعاد للتصادم: [نصف العرض، نصف الطول، الارتفاع] */
+    const DIM={car:[1.05,2.15,1.25],tank:[1.8,3.15,1.95],plane:[1.1,4.9,1.9]};
+    for(const [kind,count,range,burning] of o.list){
+      let made=0;
+      for(let i=0;i<count*220&&made<count;i++){
+        const x=rnd(-range,range), z=rnd(-range,range), turn=(rnd(0,4)|0), [w,l,h]=DIM[kind], hx=turn%2?l:w, hz=turn%2?w:l;
+        if(!free(x,z,hx,hz)) continue;
+        const R=M.chain(M.t(x,0,z),M.ry(turn*1.5708));
+        const put=geo=>({ box:(a,b,c,sx,sy,sz,col_,m=8,ao=false,xf=null)=>geo.box(a,b,c,sx,sy,sz,col_,m,ao,xf?M.mul(R,xf):R),
+          cyl:(a,b,c,r,len,col_,m=0,axis='z',seg=10,xf=null)=>geo.cyl(a,b,c,r,len,col_,m,axis,seg,xf?M.mul(R,xf):R),
+          lathe:(a,b,c,prof,col_,m,seg,sx,sy,axis,xf)=>geo.lathe(a,b,c,prof,col_,m,seg,sx,sy,axis,xf?M.mul(R,xf):R),
+          ball:(a,b,c,rx,ry,rz,col_,m,seg,xf)=>geo.ball(a,b,c,rx,ry,rz,col_,m,seg,xf?M.mul(R,xf):R) });
+        const T=put(g);
+        /* صندوق بموضعه الخاص؛ التحويل الإضافي يدور حول مركزه */
+        KINDS[kind](T,(a,b,c,sx,sy,sz,col_,rot)=>g.box(0,0,0,sx,sy,sz,col_,8,false,rot?M.chain(R,M.t(a,b,c),rot):M.chain(R,M.t(a,b,c))));
+        col(x,0,z,hx*2,h,hz*2);
+        scorch(x,z,Math.max(hx,hz)+1.4); bits(x,z,Math.max(hx,hz)+2.6,14);
+        if(made<burning) this.burns.push({x,y:h+0.05,z,s:kind==='car'?0.8:1.2});
+        made++;
+      }
+    }
+  },
+  /* مواقع الحطام لكل خريطة */
+  cityWrecks(g,gd){
+    const targets=[[-2,6],[3,-14],[-29.5,39],[-20.5,39],[-38,39],[-12,39],[-2,-20],[-25,37],[20,6],[0,40],[-40,-21],[-26,-31],[22.5,-30],[30,35],[-15,-40],[44,10],[0,-44]];
+    const road=(x,z,r)=>{ const band=(v,c)=>Math.abs(Math.abs(v)-c)<6+r; return (Math.abs(x)<6+r||Math.abs(z)<6+r)||band(x,105)||band(z,105)||band(x,118)||[175,240].some(c=>band(x,c)||band(z,c))||targets.some(q=>Math.hypot(q[0]-x,q[1]-z)<5+r); };
+    this.wrecks(g,gd,{seed:61229,avoid:road,list:[['car',4,48,2],['car',7,135,2],['tank',4,135,2],['plane',3,140,1]]});
+  },
+  desertWrecks(g,gd){ this.wrecks(g,gd,{seed:61230,list:[['tank',4,95,2],['tank',4,215,2],['plane',4,200,2],['car',6,120,3]]}); },
+  snowWrecks(g,gd,roadDist){ this.wrecks(g,gd,{seed:61231,avoid:(x,z,r)=>roadDist(x,z)<6+r,list:[['car',6,110,3],['tank',5,190,3],['plane',3,230,2],['car',3,280,1]]}); }
+});
+
+/* ---------- الأجواء المتحركة: كلها تتحرك داخل كرت الشاشة فلا تثقل المعالج ---------- */
+const Atmos={
+  N:3200, prog:null, U:{}, buf:null, lines:null, snd:null,
+  raining(){ return World.name==='city'&&Profile.d.weather==='rain'; },
+  /* ألوان الضوء والضباب لكل خريطة */
+  look(){
+    if(this.raining()) return {sun:[0.55,0.6,0.7],amb:[0.9,0.95,1.02],fog:[0.47,0.52,0.58],fogK:1.55,over:1,wet:1};
+    if(World.name==='desert') return {sun:[1.42,1.03,0.6],amb:[1.04,0.97,0.9],fog:World.fog,fogK:1,over:0,wet:0};
+    if(World.name==='snow') return {sun:[1.16,1.02,0.86],amb:[0.94,0.99,1.1],fog:World.fog,fogK:1.1,over:0.3,wet:0};
+    return {sun:[1.36,1.04,0.66],amb:[0.96,0.98,1.04],fog:World.fog,fogK:1,over:0,wet:0};
+  },
+  init(){
+    this.prog=program(`attribute vec4 s; attribute float e; uniform mat4 uVP; uniform vec3 uCam,uBox,uVel; uniform float uT,uSize,uPx,uLen; uniform mediump float uKind; varying float vA,vS,vR,vD;
+void main(){ vS=s.w; vR=mod(uT*(1.5+s.w*3.0)+s.w*20.0,6.2832); vec3 p; float size=uSize*(0.6+0.8*s.w); vA=1.0;
+  if(uKind<4.5){
+    p=s.xyz*uBox+uVel*(0.75+0.5*s.w)*uT;
+    if(uKind<0.5) p+=vec3(sin(uT*1.3+s.w*40.0),0.0,cos(uT*1.1+s.w*31.0))*0.35;
+    else if(uKind>1.5&&uKind<2.5) p+=vec3(sin(uT*1.7+s.w*40.0)*0.9,sin(uT*2.3+s.w*17.0)*0.35,cos(uT*1.4+s.w*23.0)*0.9);
+    p=mod(p-uCam,uBox)-uBox*0.5+uCam;
+    if(uKind>3.5){ float ph=fract(uT*2.2+s.w*7.0); p.y=0.04; size=uSize*(0.3+ph); vA=1.0-ph; }
+    p-=normalize(uVel+vec3(0.0,0.0001,0.0))*uLen*e;
+  } else {                       /* دخان ونار من مصدر واحد: uCam موضع المصدر */
+    bool fire=uKind>5.5; float ph=fract(uT*(fire?1.5:0.13)+s.w);
+    vec3 spread=(s.xyz-0.5)*(fire?0.9:0.7+ph*3.0);
+    p=uCam+vec3(spread.x+(fire?0.0:ph*ph*5.0),ph*(fire?1.3:10.0),spread.z+(fire?0.0:ph*ph*2.0))*uBox.x;
+    size=uSize*(fire?(1.0-ph*0.6):(0.5+ph*2.6)); vA=fire?1.0-ph:(1.0-ph)*min(1.0,ph*6.0);
+  }
+  gl_Position=uVP*vec4(p,1.0); vD=gl_Position.w;
+  if(uKind<4.5) vA*=smoothstep(0.6,2.0,vD);
+  gl_PointSize=clamp(size*uPx/max(vD,0.1),1.0,220.0); }`,
+`precision mediump float; uniform vec4 uCol; uniform mediump float uKind; varying float vA,vS,vR,vD;
+void main(){ vec2 q=gl_PointCoord-0.5; vec3 c=uCol.rgb; float a=uCol.a*vA;
+  if(uKind>2.5&&uKind<3.5){ gl_FragColor=vec4(c,a); return; }
+  float r=length(q)*2.0;
+  if(uKind<0.5) a*=1.0-smoothstep(0.45,1.0,r);
+  else if(uKind<1.5) a*=max(0.0,1.0-r)*max(0.0,1.0-r);
+  else if(uKind<2.5){ float t=vR; vec2 p=vec2(q.x*cos(t)-q.y*sin(t),q.x*sin(t)+q.y*cos(t)); p.y*=1.9+1.4*abs(sin(t*0.7)); if(length(p)>0.46) discard;
+    c=vS<0.35?vec3(0.33,0.52,0.18):(vS<0.7?vec3(0.78,0.5,0.14):vec3(0.62,0.27,0.1)); c*=0.75+0.35*step(0.0,p.y); }
+  else if(uKind<4.5){ q.y*=2.6; float d=length(q)*2.0; a*=smoothstep(0.55,0.75,d)*(1.0-smoothstep(0.8,1.0,d)); }
+  else if(uKind<5.5) a*=1.0-smoothstep(0.3,1.0,r);
+  else { a*=1.0-smoothstep(0.1,1.0,r); c=mix(c,vec3(1.0,0.92,0.6),clamp(1.0-r*1.6,0.0,1.0)); }
+  if(a<0.01) discard; gl_FragColor=vec4(c,a); }`,['s','e']);
+    for(const n of ['uVP','uCam','uBox','uVel','uT','uSize','uPx','uLen','uKind','uCol']) this.U[n]=gl.getUniformLocation(this.prog,n);
+    let seed=90210; const r=()=>{ seed=(seed*1664525+1013904223)>>>0; return seed/4294967296; };
+    const pts=new Float32Array(this.N*5), ln=new Float32Array(this.N*10);
+    for(let i=0;i<this.N;i++){ const v=[r(),r(),r(),r()]; pts.set([...v,0],i*5); ln.set([...v,0],i*10); ln.set([...v,1],i*10+5); }
+    this.buf=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,this.buf); gl.bufferData(gl.ARRAY_BUFFER,pts,gl.STATIC_DRAW);
+    this.lines=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,this.lines); gl.bufferData(gl.ARRAY_BUFFER,ln,gl.STATIC_DRAW);
+  },
+  layer(kind,count,o){
+    const U=this.U, line=kind===3; gl.bindBuffer(gl.ARRAY_BUFFER,line?this.lines:this.buf);
+    gl.vertexAttribPointer(0,4,gl.FLOAT,false,20,0); gl.vertexAttribPointer(1,1,gl.FLOAT,false,20,16);
+    gl.uniform1f(U.uKind,kind); gl.uniform3fv(U.uCam,o.at); gl.uniform3fv(U.uBox,o.box); gl.uniform3fv(U.uVel,o.vel||[0,0,0]); gl.uniform1f(U.uSize,o.size); gl.uniform1f(U.uLen,o.len||0); gl.uniform4fv(U.uCol,o.col);
+    const n=Math.min(this.N,Math.round(count)); gl.drawArrays(line?gl.LINES:gl.POINTS,0,line?n*2:n);
+  },
+  /* تُرسم بعد العالم (وداخل العدسة أيضاً) */
+  render(vp,cam,vfov,time){
+    if(!this.prog) this.init();
+    const q=Game.quality().q, k=[1,1.6,2.6][q], U=this.U, at=[cam.x,cam.y,cam.z], T=time%600;
+    gl.useProgram(this.prog); gl.disableVertexAttribArray(2); gl.disableVertexAttribArray(3); gl.enableVertexAttribArray(0); gl.enableVertexAttribArray(1);
+    gl.uniformMatrix4fv(U.uVP,false,vp); gl.uniform1f(U.uT,T); gl.uniform1f(U.uPx,canvas.height/(2*Math.tan(vfov/2)));
+    gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+    /* دخان ونار الحطام القريب */
+    for(const b of World.burns){ const d=Math.hypot(b.x-cam.x,b.z-cam.z); if(d>(q?200:130)) continue;
+      this.layer(5,q?22:14,{at:[b.x,b.y,b.z],box:[b.s,0,0],size:1.5*b.s,col:[0.09,0.085,0.085,0.55]});
+      gl.blendFunc(gl.SRC_ALPHA,gl.ONE); this.layer(6,q?20:12,{at:[b.x,b.y,b.z],box:[b.s,0,0],size:0.85*b.s,col:[1,0.45,0.08,0.85]}); gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA); }
+    if(this.raining()){
+      this.layer(3,800*k,{at,box:[30,18,30],vel:[2.5,-19,1],len:0.75,size:1,col:[0.78,0.84,0.95,0.42]});
+      this.layer(4,160*k,{at,box:[22,1,22],size:0.34,col:[0.85,0.9,1,0.55]});
+    } else if(World.name==='snow'){
+      this.layer(0,650*k,{at,box:[34,18,34],vel:[0.7,-1.25,0.35],size:0.085,col:[1,1,1,0.95]});
+      this.layer(0,250*k,{at,box:[70,30,70],vel:[0.9,-1.6,0.4],size:0.16,col:[0.95,0.97,1,0.75]});
+    } else if(World.name==='desert'){
+      this.layer(1,48*k,{at:[cam.x,cam.y-0.4,cam.z],box:[60,7,60],vel:[5.5,0.12,2],size:5.5,col:[0.86,0.68,0.44,0.34]});
+      this.layer(0,300*k,{at,box:[24,8,24],vel:[6.5,0.25,2.4],size:0.04,col:[0.62,0.47,0.29,0.85]});
+    } else {
+      this.layer(2,110*k,{at:[cam.x,cam.y+1,cam.z],box:[30,10,30],vel:[2.6,-0.55,1.2],size:0.19,col:[1,1,1,1]});
+    }
+    gl.depthMask(true); gl.disable(gl.BLEND);
+    gl.useProgram(prog); for(const a of Object.values(A)) gl.enableVertexAttribArray(a);
+  },
+  /* صوت المطر، وتظليل حواف الشاشة حسب الخريطة */
+  update(){
+    const rain=this.raining(), c=Sound.ctx;
+    if(c&&rain&&!this.snd){ const s=c.createBufferSource(), hp=c.createBiquadFilter(), lp=c.createBiquadFilter(), g=c.createGain(); s.buffer=Sound.noise; s.loop=true; hp.type='highpass'; hp.frequency.value=900; lp.type='lowpass'; lp.frequency.value=7000; g.gain.value=0;
+      s.connect(hp); hp.connect(lp); lp.connect(g); g.connect(Sound.bus.city); s.start(); this.snd=g; }
+    if(this.snd){ const v=rain?(Game.state==='play'?0.13:0.05):0; if(this.sv!==v){ this.sv=v; this.snd.gain.setTargetAtTime(v,c.currentTime,0.4); } }
+    const k=rain?'rain':World.name; if(this.vig!==k){ this.vig=k; $('vig').className=k; }
+  }
+};
 
 /* ===================== الصوت: مولّد بالكود، يتغير تدريجياً مع المسافة، مع صدى ومجموعات مستقلة ===================== */
 const Sound={
@@ -1384,7 +1551,17 @@ const Sound={
   /* صوت إطلاق سلاح: المقطع المرفوع إن وُجد، وإلا الصوت المؤقت الخاص بهذا السلاح فقط */
   shot(w,key,x,y,z){
     if(!this.ctx||Match.mode==='demo') return; const mine=key==='player', now=this.ctx.currentTime, buf=Clips.buf[w.id];
-    const h=mine?{gain:1,cut:20000,pan:0,wet:0.08}:this.hear(x,y,z,10); if(!mine&&h.gain<0.015) return;
+    const h=mine?{gain:1,cut:20000,pan:0,wet:0.08}:this.hear(x,y,z,10);
+    /* رمي العدو من بعيد: دوي خاص يُسمع لمسافة طويلة ويوصل متأخراً بسرعة الصوت */
+    if(!buf&&Guns.has(w.id)){
+      const far=!mine&&h.d>48; if(!mine&&(h.d>420||(!far&&h.gain<0.015))) return;
+      if(!mine){ this.recent=this.recent.filter(t=>now-t<0.25); if(this.recent.length>14) return; this.recent.push(now); }
+      const ch=this.chain('weapon');
+      this.place(ch,far?{gain:clamp(0.62*Math.pow(48/h.d,0.75),0,0.62),cut:clamp(5200-h.d*14,900,4500),pan:h.pan,wet:0.2}:h,mine?0.85:0.9);
+      const src=this.ctx.createBufferSource(); src.buffer=Guns.buffer(this.ctx,w.id,far); src.playbackRate.value=0.96+Math.random()*0.08;
+      src.connect(ch.inp); this.track(src); src.start(now+(far?Math.min(0.7,h.d/343):0)); return;
+    }
+    if(!mine&&h.gain<0.015) return;
     const loop=buf&&w.auto&&buf.duration>0.45; let S=this.shots.get(key);
     if(S&&(S.id!==w.id||(S.loop&&!loop))){ this.stopShot(key); S=null; }
     if(loop){
@@ -1560,6 +1737,45 @@ const Clips={
   remove(id){ Sound.stopAllShots(); delete this.raw[id]; delete this.buf[id]; delete this.source[id]; if(this.db) this.db.transaction('clips','readwrite').objectStore('clips').delete(id); }
 };
 
+/* ===================== أصوات الرمي: تُحسب مرة واحدة داخل الجهاز، قريبة وبعيدة لكل سلاح ناري =====================
+   القريب: طقّة حادة (1–9 كيلوهرتز) تخمد بسرعة مع دفعة واطية. البعيد: دوي مكتوم مع صدى متأخر. */
+const Guns={
+  /* crack/body: [قص واطي، قص عالي، زمن الخمود، القوة] · thump: [تردد بداية، نهاية، خمود، قوة] · tail: [قص عالي، خمود، قوة] */
+  K:{ ak:{len:0.55,crack:[2800,9500,0.011,1.05],body:[1400,5200,0.040,0.95],thump:[180,70,0.028,0.26],tail:[3600,0.11,0.2],mech:[0.034,0.09]},
+      minigun:{len:0.3,crack:[3000,9500,0.007,0.9],body:[1400,5200,0.024,0.85],thump:[200,85,0.02,0.22],tail:[3400,0.07,0.14]},
+      sniper:{len:1.3,crack:[2200,10000,0.013,1.0],body:[500,3000,0.085,0.95],thump:[125,38,0.13,0.95],tail:[1400,0.42,0.34],mech:[0.62,0.14,0.78]},
+      shotgun:{len:0.9,crack:[1600,7000,0.014,0.9],body:[300,2400,0.085,1.0],thump:[105,36,0.11,1.0],tail:[900,0.24,0.3],mech:[0.5,0.2,0.64]} },
+  cache:{},
+  has(id){ return !!this.K[id]; },
+  buffer(ctx,id,far){
+    const key=id+(far?'_far':''); if(this.cache[key]) return this.cache[key];
+    const d=this.render(ctx.sampleRate,id,far), b=ctx.createBuffer(1,d.length,ctx.sampleRate); b.getChannelData(0).set(d); return this.cache[key]=b;
+  },
+  render(sr,id,far){
+    const p=this.K[id], heavy=id==='sniper'?1.5:id==='shotgun'?1.25:id==='minigun'?0.6:1;
+    const n=Math.ceil(sr*(far?1.1*heavy:p.len)), out=new Float32Array(n);
+    let seed=id.length*7919+(far?131:17); const rnd=()=>{ seed=(seed*1664525+1013904223)>>>0; return seed/2147483648-1; };
+    const lp=fc=>{ const a=1-Math.exp(-6.2832*fc/sr); let y1=0,y2=0; return x=>{ y1+=a*(x-y1); y2+=a*(y1-y2); return y2; }; };
+    const hp=fc=>{ const f=lp(fc); return x=>x-f(x); };
+    /* طبقة ضجيج مرشّحة تبدأ عند t0 */
+    const layer=(lo,hi,tau,g,t0=0,att=0.0004)=>{ const H=hp(lo), L=lp(hi), s=Math.floor(t0*sr); for(let i=s;i<n;i++){ const t=(i-s)/sr, e=Math.min(1,t/att)*Math.exp(-t/tau); if(t>tau*7) break; out[i]+=H(L(rnd()))*e*g*2.2; } };
+    const thump=(f0,f1,tau,g,t0=0)=>{ const s=Math.floor(t0*sr); let ph=0; for(let i=s;i<n;i++){ const t=(i-s)/sr; if(t>tau*7) break; ph+=6.2832*(f1+(f0-f1)*Math.exp(-t/tau))/sr; out[i]+=Math.sin(ph)*Math.min(1,t/0.0015)*Math.exp(-t/tau)*g; } };
+    if(!far){
+      const [a,b,c,t,w,m]=[p.crack,p.body,p.thump,p.tail,null,p.mech];
+      layer(a[0],a[1],a[2],a[3]*1.35); layer(b[0],b[1],b[2],b[3]); thump(c[0],c[1],c[2],c[3]); layer(250,t[0],t[1],t[2],0.012,0.004);
+      layer(1200,5200,0.02,0.28,0.028);                       /* ارتداد قصير عن الأرض */
+      if(m){ layer(1800,6000,0.012,m[1],m[0]); if(m[2]) layer(1500,5000,0.014,m[1],m[2]); }
+    } else {
+      layer(90,1100,0.035*heavy,1.5,0,0.004); thump(95*(id==='minigun'?1.4:1),40,0.11*heavy,0.85); layer(60,480,0.28*heavy,0.75,0.02,0.02);
+      layer(90,800,0.07*heavy,0.6,0.19,0.01); layer(70,520,0.12*heavy,0.36,0.43,0.02);
+    }
+    let peak=0; for(const v of out) if(Math.abs(v)>peak) peak=Math.abs(v);
+    const k=(far?0.85:id==='minigun'?0.7:0.95)/(peak||1), drive=far?1.3:1.8, norm_=Math.tanh(drive), fade=Math.floor(sr*0.03);
+    for(let i=0;i<n;i++){ out[i]=Math.tanh(out[i]*k*drive)/norm_*(far?0.85:0.95); if(i>n-fade) out[i]*=(n-i)/fade; }
+    return out;
+  }
+};
+
 /* ===================== الإعدادات والملف الشخصي (تُحفظ محلياً) واللغة ===================== */
 /* داخل التطبيق نحفظ نسخة ثانية في أندرويد حتى لا يضيع الحساب والإعدادات بعد التحديث */
 const Store={ get(k){ try{ let v=localStorage.getItem('mswar_'+k); if(v===null&&window.Native) v=Native.load('mswar_'+k)||null; return JSON.parse(v); }catch(_){ return null; } },
@@ -1575,7 +1791,7 @@ const Settings={
 };
 const Profile={
   d:null,
-  load(){ this.d=Object.assign({name:'لاعب',xp:0,loadout:['ak','shotgun','rpg'],skin:'steel',fx:'std',wins:0,kills:0,size:4,limit:25,minutes:5,map:'city',mode:'tdm',tanks:6,jets:6,att:{},csize:6,target:300},Store.get('profile')||{});
+  load(){ this.d=Object.assign({name:'لاعب',xp:0,loadout:['ak','shotgun','rpg'],skin:'steel',fx:'std',wins:0,kills:0,size:4,limit:25,minutes:5,map:'city',weather:'clear',mode:'tdm',tanks:6,jets:6,att:{},csize:6,target:300},Store.get('profile')||{});
     if(!this.d.v8){ this.d.v8=1; this.d.size=8; }
     if(!this.d.players) this.d.players=Math.min(20,Math.max(2,this.d.size*2||16));
     this.d.loadout=this.d.loadout.filter(id=>WEAPONS[id]); if(this.d.loadout.length!==3) this.d.loadout=DEFAULT_LOADOUT.slice(); if(this.d.arsenal!==2){ this.d.arsenal=2; this.d.skin='steel'; } },
@@ -1585,14 +1801,14 @@ const Profile={
 };
 const STR={
   zoomfx:['تأثير التكبير','Zoom effect'], healing:['جارٍ العلاج','Healing'], healCancel:['اضغط إطلاق للإلغاء','Fire to cancel'],
-  play:['العب (ضد بوتات)','Play (vs bots)'], quickm:['مباراة عشوائية','Quick match'], rooms:['غرف أونلاين','Online rooms'], mode:['الطور','Mode'], players:['عدد اللاعبين','Players'], tanksN:['دبابات كل فريق','Tanks per team'], jetsN:['طائرات كل فريق','Jets per team'], snow:['الثلج','Snow'], modeTdm:['مواجهة','Deathmatch'], modeConq:['احتلال','Conquest'],
+  play:['العب (ضد بوتات)','Play (vs bots)'], quickm:['مباراة عشوائية','Quick match'], rooms:['غرف أونلاين','Online rooms'], mode:['الطور','Mode'], players:['عدد اللاعبين','Players'], tanksN:['دبابات كل فريق','Tanks per team'], jetsN:['طائرات كل فريق','Jets per team'], snow:['الثلج','Snow'], weather:['الجو','Weather'], wclear:['صافي','Clear'], wrain:['مطر','Rain'], modeTdm:['مواجهة','Deathmatch'], modeConq:['احتلال','Conquest'],
   loadingMap:['جارٍ تحميل الخريطة…','Loading map…'], searching:['ندوّر على غرفة…','Finding a room…'], autoStart:['تبدأ تلقائياً خلال ثوانٍ','Starts automatically in a few seconds'], onlineNote:['الأونلاين: طور المواجهة فقط. الإعدادات (الخريطة والعدد والمركبات) من القائمة الرئيسية.','Online: deathmatch only. Map, players and vehicles come from the main menu.'],
   scope:['المنظار (ركّب أو شيل)','Scope (attach or remove)'], noScope:['بدون — الأصلي','None — factory'], scOn:['مركّب:','Attached:'], noScopes:['القنبلة اليدوية ما تقبل منظار','Grenades take no scope'],
   quick:['لعب سريع','Quick play'], training:['تدريب','Training'], loadout:['التجهيزات','Loadout'], settings:['الإعدادات','Settings'],
   teamTitle:['اختر فريقك','Choose your team'], red:['الفريق الأحمر','Red team'], blue:['الفريق الأزرق','Blue team'], auto:['تلقائي','Auto'],
   tdm:['مواجهة الفرق ضد بوتات (بدون إنترنت)','Team deathmatch vs bots (offline)'], size:['لاعبو كل فريق','Players per team'], limit:['هدف النقاط','Score limit'], minutes:['الدقائق','Minutes'],
   back:['رجوع','Back'], level:['المستوى','Level'], name:['اسم اللاعب','Player name'],
-  fire:['إطلاق','Fire'], jump:['قفز','Jump'], run:['ركض','Run'], reload:['تعبئة','Reload'], swap:['تبديل','Swap'], aim:['منظار','Aim'], use:['تفاعل','Use'],
+  fire:['إطلاق','Fire'], jump:['قفز','Jump'], climb:['تسلق','Climb'], run:['ركض','Run'], reload:['تعبئة','Reload'], swap:['تبديل','Swap'], aim:['منظار','Aim'], use:['تفاعل','Use'],
   reloading:['تعبئة…','Reloading…'], paused:['إيقاف مؤقت','Paused'], resume:['متابعة','Resume'], exit:['خروج للقائمة','Main menu'], restart:['إعادة التحدي','Restart'],
   hits:['الإصابات','Hits'], acc:['الدقة','Accuracy'], time:['الوقت','Time'], best:['أفضل نتيجة','Best'], trainEnd:['انتهى التحدي','Challenge over'],
   respawn:['تعود خلال','Respawn in'], killedBy:['أقصاك','Eliminated by'], win:['انتصار','Victory'], lose:['خسارة','Defeat'], draw:['تعادل','Draw'],
@@ -1751,7 +1967,7 @@ const Weapons={
   reset(){ this.slot=0; this.cool=0; this.swapping=true; this.swapped=true; this.swapT=SWAP_TIME/2; this.shots=0; this.refill(); },
     startReload(){ if(this.reloading||this.swapping||this.ammo[this.slot]===this.cfg.mag) return; this.reloading=true; this.reloadT=0; this.burstLeft=0; Sound.play('reload'); HUD.ammo(); },
   update(dt){
-    if(!Player.alive||Player.vehicle){ Input.swap=Input.reload=false; this.spin=0; Sound.stopShot('player'); return; }
+    if(!Player.alive||Player.vehicle||Player.climb){ Input.swap=Input.reload=false; this.spin=0; Sound.stopShot('player'); return; }
     this.spin=clamp(this.spin+(Input.fire&&this.cfg.spin&&!this.reloading?dt:-dt)/(this.cfg.spin||0.35),0,1);
     if(!Input.fire||this.reloading||this.swapping) Sound.stopShot('player');
     this.cool-=dt;
@@ -1857,8 +2073,15 @@ const ViewModel={
     this.kickV+=(-this.kick*260-this.kickV*24)*dt; this.kick+=this.kickV*dt; this.flash-=dt;
     const [lx,ly]=Player.lastLook||[0,0];
     this.swayX=approach(this.swayX,clamp(-lx*0.0016,-0.05,0.05),9,dt); this.swayY=approach(this.swayY,clamp(ly*0.0016,-0.05,0.05),9,dt);
+    this.stow=Player.climb?Math.min(1,(this.stow||0)+dt*6):approach(this.stow||0,0,9,dt);
     this.runT=approach(this.runT,Player.running&&Player.ground&&!Input.fire&&!Weapons.reloading?1:0,9,dt);
     this.air=approach(this.air,Player.ground?0:clamp(-Player.vy*0.012,-0.07,0.09),8,dt);
+  },
+  /* اليدان تمسكان الحافة: تمتدان للأمام ثم تدفعان للأسفل */
+  climbRender(aspect,team){
+    const c=Player.climb, k=clamp(c.t/c.dur,0,1), [right,left]=this.heals[team], narrow=aspect<1.5?0.8:1;
+    const reach=ease(clamp(k/0.2,0,1)), push=ease(clamp((k-(c.up?0.3:0.55))/0.55,0,1)), y=lerp(-0.62,c.up?-0.14:-0.2,reach)-push*0.55, z=lerp(-0.55,-0.72,reach)+push*0.22;
+    for(const [arm,s,lag] of [[right,1,0],[left,-1,0.05]]) draw(arm,M.chain(M.t(s*0.27*narrow,y-lag*(1-push),z),M.ry(s*0.22),M.rx(0.3+push*0.55),M.rz(-s*0.35)));
   },
   render(aspect){
     const W=Weapons, w=W.cfg, p=this.parts[w.id], m=Player.moving, r=ease(this.runT), idle=1-m, a=ease(Player.aim);
@@ -1866,7 +2089,10 @@ const ViewModel={
     const bs=Math.sin(Player.bob), nade=w.kind==='grenade', mini=id=>w.id===id, bc=Math.abs(Math.cos(Player.bob)), still=1-a*0.8;
     let x=lerp(0.21,0,a)+this.swayX*still + bs*0.018*m*(1+r)*still, y=lerp(-0.235,-0.19,a)+this.swayY*still + (Math.sin(this.t*1.9)*0.006*idle - bc*0.018*m*(1+r))*still + this.air*still + Player.land*0.28, z=lerp(-0.56,-0.5,a);
     /* مع العدسة تبقى القطعة ظاهرة أسفل الشاشة بملحقها */
-    y-=lens*0.072;
+    const pipK=Optics.zoomOn()?Optics.of(w.id):null;
+    if(!pipK) y-=lens*0.072;
+    else { /* مع السكوب المركّب: السلاح ينزل حتى تبقى سكته تحت إطار العدسة */
+      const k=ease(clamp((Player.aim-0.45)/0.4,0,1)), mt=Optics.MOUNT[w.id], tn=Math.tan((aspect>1.2?0.95:1.2)/2), top=-(Pip.R[pipK]*1.06+0.02)*tn*-(z+mt[2]); y=lerp(y,top-(mt[1]-0.06),k); x=lerp(x,-mt[0],k); }
     let rx=(this.swayY*1.2 + Math.sin(this.t*1.9+1)*0.008*idle)*still + this.air*0.9*still, ry=this.swayX*1.4*still, rz=bs*0.02*m*still;
     x=lerp(x,0.14+bs*0.05,r); y-=0.04*r; ry+=0.75*r; rx-=0.18*r; rz+=0.22*r;
     z+=this.kick*0.11; y+=this.kick*0.015*still; rx+=this.kick*0.17*still;
@@ -1877,6 +2103,8 @@ const ViewModel={
       else { const u=(k-0.5)*2, o=1-(1+2.4*Math.pow(u-1,3)+1.4*Math.pow(u-1,2)); y-=o*0.42; rz+=o*0.8; ry-=o*0.7; x+=o*0.04; glint=Math.sin(Math.PI*clamp((u-0.4)/0.6,0,1))*0.32; } }
     const heal=Player.healT>0?ease(clamp(Player.healT/0.3,0,1))*(1-ease(clamp((Player.healT-HEAL_TIME+0.25)/0.25,0,1))):0;
     y-=heal*0.6; rz+=heal*0.6; rx-=heal*0.4;
+    /* التسلق: السلاح يُنزل على جنب ثم يرجع لليد */
+    const stow=ease(clamp(this.stow||0,0,1)); y-=stow*0.8; x+=stow*0.25; rz-=stow*0.9; ry+=stow*0.5;
     let magY=0, magZ=0, [hx,hy,hz]=HANDS[w.id];
     if(mini('minigun')){ y-=0.09; z+=0.05; }
     if(mini('at4')||mini('rpg')){ y+=0.01; z+=0.08; }
@@ -1897,12 +2125,13 @@ const ViewModel={
     gl.uniformMatrix4fv(U.uVP,false,M.persp(aspect>1.2?0.95:1.2,aspect,0.02,10));
     gl.uniform3f(U.uEye,0,0,0); gl.uniform1f(U.uFogD,0); gl.uniform3f(U.uSun,0.35,0.8,0.48); gl.uniform1f(U.uShadow,0); gl.uniform1f(U.uSmapOn,0); gl.uniform1f(U.uRefl,1);
     const team=Match.mode==='tdm'||Match.mode==='online'||Match.mode==='conquest'?Player.team:'none', arms=this.arms[team];
+    if(Player.climb){ this.climbRender(aspect,team); if(stow>0.97) return; gl.uniformMatrix4fv(U.uVP,false,M.persp(aspect>1.2?0.95:1.2,aspect,0.02,10)); }
     if(Player.healT>0&&heal>0.98){ this.healRender(base,aspect,team); return; }
     if(Game.quality().q){ const list=[[p.body,base],[arms[0],M.mul(base,M.t(0.018,-0.09,0.035))],[arms[1],M.chain(base,M.t(hx-0.02,hy,hz),M.rz(-0.25))]];
       if(!nade&&w.id!=='rpg') list.push([p.mag,M.mul(base,M.t(0,magY,magZ))]);
-      const k=Optics.of(w.id); if(k){ const mt=Optics.MOUNT[w.id]; list.push([Optics.mesh(k),M.mul(base,M.t(mt[0],mt[1],mt[2]))]); }
+      const k=Pip.key()?null:Optics.of(w.id); if(k){ const mt=Optics.MOUNT[w.id]; list.push([Optics.mesh(k),M.mul(base,M.t(mt[0],mt[1],mt[2]))]); }
       GearShadow.apply(list,xfP(base,[0,0,-0.2]),0.85,[0.35,0.8,0.48]); }
-    draw(p.body,base,1,glint); Optics.draw(w.id,base,glint);
+    draw(p.body,base,1,glint); if(!Pip.key()) Optics.draw(w.id,base,glint);
     if(w.id==='minigun') draw(p.mag,M.chain(base,M.rz(this.barrel||0)));
     else if(w.id==='shotgun') draw(p.mag,M.mul(base,M.t(0,0,magZ+(W.cool>0.25&&W.cool<0.6?0.09:0))));
     else if(nade){ if(!thrown&&W.ammo[W.slot]>0) draw(p.mag,M.mul(base,M.t(0,magY+0.01,-0.03))); }
@@ -2120,13 +2349,76 @@ function weaponGeo(id,skin,detail=2){
   return {g,m};
 }
 
+/* ===================== المنظار من داخل العدسة: العالم المكبّر يُرسم داخل عدسة سكوب ثلاثي الأبعاد ===================== */
+const Pip={
+  /* نصف قطر العدسة نسبة إلى نصف ارتفاع الشاشة */
+  R:{x1:0.40,x2:0.48,x3:0.53,x4:0.58,x6:0.63,x8:0.67},
+  DIST:0.42, meshes:{}, prog:null, loc:null, o:[0,0],
+  /* المنظار المركّب الذي ننظر من خلاله الآن، أو null */
+  key(){ if(Match.mode==='demo'||Game.shot||!Player.alive||Player.vehicle||Player.climb||Weapons.swapping||Player.aim<=0.85||!Optics.zoomOn()) return null;
+    if(Game.state!=='play'&&Game.state!=='pause') return null; return Optics.of(Weapons.cfg.id); },
+  /* اهتزاز خفيف مشترك بين إطار المنظار وفتحة العدسة */
+  offset(aspect){ const tn=Math.tan((aspect>1.2?0.95:1.2)/2), k=ViewModel.kick; this.o=[ViewModel.swayX*0.25/(tn*aspect), ViewModel.swayY*0.25/tn+k*0.03]; return this.o; },
+  /* فتحة دائرية في مخزن القالب، ثم مسح العمق داخلها فقط */
+  begin(k){
+    if(!this.prog){ this.prog=program('attribute vec2 p; void main(){ gl_Position=vec4(p,0.0,1.0); }','precision mediump float; uniform vec3 uC; void main(){ if(distance(gl_FragCoord.xy,uC.xy)>uC.z) discard; gl_FragColor=vec4(0.0); }',['p']); this.loc=gl.getUniformLocation(this.prog,'uC'); }
+    const W=canvas.width, H=canvas.height, r=this.R[k]*H/2*1.015, cx=W/2*(1+this.o[0]), cy=H/2*(1+this.o[1]);
+    gl.useProgram(this.prog); for(const i of [1,2,3]) gl.disableVertexAttribArray(i);
+    gl.bindBuffer(gl.ARRAY_BUFFER,skyBuf); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+    gl.uniform3f(this.loc,cx,cy,r);
+    gl.disable(gl.DEPTH_TEST); gl.colorMask(false,false,false,false);
+    gl.enable(gl.STENCIL_TEST); gl.stencilMask(255); gl.stencilFunc(gl.ALWAYS,1,255); gl.stencilOp(gl.KEEP,gl.KEEP,gl.REPLACE);
+    gl.drawArrays(gl.TRIANGLES,0,3);
+    gl.colorMask(true,true,true,true); gl.stencilFunc(gl.EQUAL,1,255); gl.stencilOp(gl.KEEP,gl.KEEP,gl.KEEP);
+    gl.enable(gl.SCISSOR_TEST); gl.scissor(Math.floor(cx-r),Math.floor(cy-r),Math.ceil(r*2)+2,Math.ceil(r*2)+2);
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+  },
+  end(){ gl.disable(gl.STENCIL_TEST); gl.disable(gl.SCISSOR_TEST); },
+  /* إطار العدسة: نصف قطر الفتحة 1، لكل منظار شكله */
+  mesh(k){
+    if(this.meshes[k]) return this.meshes[k];
+    const g=new Geo(), black=[0.05,0.05,0.06], body=[0.14,0.15,0.17], tan=[0.45,0.38,0.25], steel=[0.55,0.57,0.6], N=48;
+    /* حلقة: مقطع [z,r] يُدار حول محور النظر */
+    const ring=(prof,c,m,seg=N,turn=0)=>{ for(let j=0;j<prof.length-1;j++) for(let i=0;i<seg;i++){
+      const P=(q,a)=>[Math.cos(a)*q[1],Math.sin(a)*q[1],q[0]], a=i/seg*6.28318+turn, b=(i+1)/seg*6.28318+turn;
+      g.quad([P(prof[j],a),P(prof[j],b),P(prof[j+1],b),P(prof[j+1],a)],c,m); } };
+    const knob=(ang,r,z,size,c=black)=>{ const x=Math.cos(ang)*r, y=Math.sin(ang)*r, xf=M.chain(M.t(x,y,z),M.rz(ang-1.5708));
+      g.cyl(0,size*0.6,0,size,size*1.2,c,MAT.poly,'y',14,xf); g.cyl(0,size*1.25,0,size*0.7,size*0.16,steel,MAT.steel,'y',14,xf); };
+    const spec={ x1:{out:1.1,len:0.22}, x2:{out:1.2,len:0.55}, x3:{out:1.17,len:0.5}, x4:{out:1.2,len:0.8}, x6:{out:1.17,len:1.0}, x8:{out:1.28,len:1.35} }[k], o=spec.out, L=spec.len;
+    ring([[-L,1.0],[0,1.0]],black,MAT.poly);                               /* الجدار الداخلي */
+    ring([[0,1.0],[0.03,1.035],[0.03,o-0.05],[-0.02,o]],body,MAT.gun);      /* وجه العينية */
+    if(k==='x3'){ ring([[-0.02,o],[-0.02,o+0.06],[-L,o+0.06],[-L,1.0]],tan,MAT.paint,8,0.3927); ring([[0.03,o-0.05],[0.04,o]],black,MAT.poly,8,0.3927); }
+    else ring([[-0.02,o],[-0.1,o+0.03],[-0.14,o-0.04],[-L+0.14,o-0.04],[-L+0.1,o+0.04],[-L,o+0.04],[-L,1.0]],body,MAT.gun);
+    if(k==='x1'){ g.box(0,o+0.04,-0.1,0.7,0.09,0.24,black,MAT.poly); knob(0.45,o,-0.1,0.09); g.box(-0.34,-o+0.02,-0.1,0.16,0.3,0.2,body,MAT.gun); g.box(0.34,-o+0.02,-0.1,0.16,0.3,0.2,body,MAT.gun); }
+    if(k==='x2'){ knob(1.5708,o,-0.3,0.15); knob(0,o,-0.3,0.13); g.box(0,o+0.02,-0.1,0.06,0.06,0.16,[0.3,1,0.45],1); }
+    if(k==='x3'){ knob(0.0,o+0.02,-0.25,0.13,body); g.box(0,o+0.14,-0.2,0.36,0.14,0.4,black,MAT.poly); g.box(0,o+0.22,-0.05,0.14,0.05,0.08,[1,0.2,0.15],1); }
+    if(k==='x4'){ g.box(0,o+0.08,-0.4,0.44,0.2,0.7,black,MAT.poly); g.box(0,o+0.19,-0.4,0.1,0.07,0.62,[1,0.55,0.1],1); knob(0.0,o,-0.45,0.12); }
+    if(k==='x6'){ knob(1.5708,o,-0.4,0.17); knob(0,o,-0.4,0.17); ring([[0.05,o-0.02],[0.05,o+0.06],[-0.07,o+0.06]],black,MAT.poly); }
+    if(k==='x8'){ knob(1.5708,o,-0.45,0.2); knob(0,o,-0.45,0.2); knob(3.14159,o,-0.45,0.17); ring([[0.06,o-0.04],[0.06,o+0.08],[-0.12,o+0.08]],black,MAT.poly);
+      for(const s of [-1,1]) g.box(s*0.5,o+0.04,-0.16,0.06,0.1,0.1,[0.9,0.75,0.2],1); }
+    /* القاعدة التي تمسك المنظار بسكة السلاح */
+    g.box(0,-o-0.14,-0.18,0.3,0.34,0.3,black,MAT.poly); g.box(0,-1.43,-0.18,0.8,0.14,0.34,body,MAT.gun);
+    for(const s of [-1,1]) g.cyl(s*0.43,-1.43,-0.18,0.06,0.08,steel,MAT.steel,'x',12);
+    return this.meshes[k]=g.mesh();
+  },
+  /* يُرسم بعد العدسة فوق كل شيء */
+  housing(k,aspect){
+    const fov=aspect>1.2?0.95:1.2, tn=Math.tan(fov/2), d=this.DIST, s=this.R[k]*tn*d;
+    gl.clear(gl.DEPTH_BUFFER_BIT); useQuality(Game.quality().q); gl.enable(gl.DEPTH_TEST);
+    for(const a of Object.values(A)) gl.enableVertexAttribArray(a);
+    gl.uniformMatrix4fv(U.uVP,false,M.persp(fov,aspect,0.02,10));
+    gl.uniform3f(U.uEye,0,0,0); gl.uniform1f(U.uFogD,0); gl.uniform3f(U.uSun,0.35,0.8,0.48); gl.uniform1f(U.uShadow,0); gl.uniform1f(U.uSmapOn,0); gl.uniform1f(U.uRefl,1);
+    draw(this.mesh(k),M.chain(M.t(this.o[0]*tn*aspect*d,this.o[1]*tn*d,-d),M.s(s,s,s)),1,ViewModel.flash>0?0.08:0);
+  }
+};
+
 /* ===================== اللاعب ===================== */
 const HEAL_TIME=3;
 const Player={
   vehicle:null, bandages:3, healT:0, vehicleKills:0, name:'', team:'red', hp:100, alive:true, kills:0, deaths:0, score:0, protect:0, respawn:0, hurtT:9, isPlayer:true,
   x:-2, y:0, z:20, vx:0, vy:0, vz:0, yaw:0, pitch:0, ground:true, moving:0, running:false, aim:0,
   stance:'stand', prevStance:'stand', aimY:1.2, bob:0, land:0, landV:0, stepOff:0, shake:0, half:0.36, height:1.75, eye:1.6,
-  place(x,z,yaw){ this.vehicle=null; Object.assign(this,{x,y:World.height(x,z)+0.001,z,yaw,pitch:0,vx:0,vy:0,vz:0,ground:true,land:0,landV:0,stepOff:0,shake:0,aim:0,hp:100,alive:true,hurtT:9,healT:0}); Stance.reset(); },
+  place(x,z,yaw){ this.vehicle=null; Object.assign(this,{x,y:World.height(x,z)+0.001,z,yaw,pitch:0,vx:0,vy:0,vz:0,ground:true,land:0,landV:0,stepOff:0,shake:0,aim:0,hp:100,alive:true,hurtT:9,healT:0,climb:null,canClimb:false}); Stance.reset(); },
   free(x,y,z){ const h=this.half; return !World.hitsBox(x-h,y,z-h,x+h,y+this.height,z+h); },
   moveAxis(k,d){
     if(!d) return;
@@ -2141,7 +2433,12 @@ const Player={
   update(dt){
     this.protect=Math.max(0,this.protect-dt); this.hurtT+=dt;
     /* لا تعافي تلقائي: العلاج بالضمادات فقط */
-    if(this.vehicle){ this.healT=0; this.lastLook=[Input.lookX,Input.lookY]; this.aim=0; this.shake=approach(this.shake,0,12,dt); this.running=false; this.moving=0; Input.jump=Input.heal=Input.use=false; return; }
+    if(this.vehicle){ this.climb=null; this.canClimb=false; this.healT=0; this.lastLook=[Input.lookX,Input.lookY]; this.aim=0; this.shake=approach(this.shake,0,12,dt); this.running=false; this.moving=0; Input.jump=Input.heal=Input.use=false; return; }
+    if(this.climb){ /* أثناء التسلق: النظر فقط، والسلاح على جنب */
+      if(!this.alive) this.climb=null;
+      else { const s=CONFIG.lookSpeed; this.yaw-=Input.lookX*s*Settings.d.sensX; this.pitch=clamp(this.pitch-Input.lookY*s*Settings.d.sensY,-1.45,1.45); this.lastLook=[Input.lookX,Input.lookY]; Input.lookX=Input.lookY=0;
+        Input.jump=Input.heal=Input.use=false; this.aim=0; this.moving=0; this.canClimb=false; Climb.step(this,dt);
+        this.landV+=(-this.land*160-this.landV*18)*dt; this.land=clamp(this.land+this.landV*dt,-0.35,0.15); this.stepOff=approach(this.stepOff,0,14,dt); this.shake=approach(this.shake,0,12,dt); return; } }
     if(Input.heal){ Input.heal=false; this.heal(); }
     if(this.healT>0) this.healStep(dt);
     /* القفز وأنت منخفض يوقّفك أولاً */
@@ -2164,6 +2461,13 @@ const Player={
       if(h>this.y&&run>1e-4&&(h-ph)/run>1.25){ this.x=px; this.z=pz; h=ph; }
       if(h>this.y){ this.y=h+0.001; if(!this.ground){ this.ground=true; this.vy=0; } }
       else if(this.ground&&this.vy<=0&&this.y-h<0.6&&this.y-ph<0.05&&this.free(this.x,h+0.001,this.z)) this.y=h+0.001; }
+    /* أمام حاجز: القفز يصير تسلقاً */
+    const ledge=this.alive?Climb.find(this):null; this.canClimb=!!ledge;
+    if(Input.jump&&ledge){ Input.jump=false; Climb.start(this,ledge); return; }
+    /* مشى من فوق حاجز أو سطح واطي: ينزل بحركة بدل السقوط المفاجئ */
+    if(this.ground&&this.vy<=0&&this.alive&&this.stance==='stand'&&this.y>0.6&&!World.hitsBox(this.x-this.half,this.y-0.08,this.z-this.half,this.x+this.half,this.y,this.z+this.half)){
+      const low=Climb.floor(this), drop=this.y-low;
+      if(drop>=0.7&&drop<=2.6&&this.free(this.x,low+0.002,this.z)){ Climb.start(this,{x:this.x,y:low+0.001,z:this.z}); return; } }
     if(Input.jump&&this.ground&&this.alive){ this.vy=CONFIG.jumpSpeed; this.ground=false; Sound.play('jump'); this.landV+=0.5; }
     this.vy-=CONFIG.gravity*dt;
     const ny=this.y+this.vy*dt, h=this.half;
@@ -2201,12 +2505,53 @@ const Player={
     if(this.vehicle) return Vehicles.camera(this.vehicle);
     const bobY=Math.abs(Math.sin(this.bob))*(this.running?0.085:0.05)*this.moving*(1-this.aim*0.8);
     const sh=this.shake, dead=this.alive?0:clamp((4-this.respawn)/0.5,0,1);
+    const c=this.climb, ck=c?clamp(c.t/c.dur,0,1):0, dip=c?Math.sin(ck*Math.PI):0, lean=c?Math.sin(ck*Math.PI*2)*(c.up?0.055:0.03):0;
     return { x:this.x, y:this.y+this.eye+bobY+this.land*0.6+this.stepOff-dead*1.25, z:this.z,
-      yaw:this.yaw+(Math.random()-0.5)*sh, pitch:this.pitch+(Math.random()-0.5)*sh+sh*0.4,
-      roll:Math.sin(this.bob)*(this.running?0.012:0.005)*this.moving+dead*0.5 };
+      yaw:this.yaw+(Math.random()-0.5)*sh, pitch:this.pitch+(Math.random()-0.5)*sh+sh*0.4-dip*(c&&c.up?0.2:0.14),
+      roll:Math.sin(this.bob)*(this.running?0.012:0.005)*this.moving+dead*0.5+lean };
   }
 };
 const forward=(yaw,pitch)=>[-Math.sin(yaw)*Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw)*Math.cos(pitch)];
+
+/* ===================== التسلق: زر القفز أمام حاجز أو جدار قصير يتسلقه، والمشي من حافة عالية ينزلك بهدوء ===================== */
+const Climb={
+  MAX:2.35, MIN:0.55,
+  /* أعلى صندوق تحت أو فوق مربع صغير، بين الارتفاعين */
+  top(x,z,r,y0,y1){
+    let best=null; const [a,b,c,d]=World.cells(x-r,z-r,x+r,z+r);
+    for(let j=c;j<=d;j++) for(let i=a;i<=b;i++) for(const q of World.grid[j*World.GN+i])
+      if(x+r>q.min[0]&&x-r<q.max[0]&&z+r>q.min[2]&&z-r<q.max[2]&&q.max[1]>y0&&q.min[1]<y1&&(best===null||q.max[1]>best)) best=q.max[1];
+    return best;
+  },
+  /* هل أمام اللاعب شيء يُتسلق؟ يعيد مكان الوصول أو null */
+  find(P){
+    if(!World.grid||!P.ground||P.stance!=='stand'||!P.alive||P.vehicle) return null;
+    const fx=-Math.sin(P.yaw), fz=-Math.cos(P.yaw);
+    for(let d=P.half+0.05;d<=P.half+0.75;d+=0.1){
+      const h=this.top(P.x+fx*d,P.z+fz*d,0.12,P.y+this.MIN,P.y+this.MAX); if(h===null) continue;
+      if(h-P.y>this.MAX||h-P.y<this.MIN) return null;
+      /* فوق الحاجز مكان يكفي للوقوف، والطريق للأعلى مفتوح */
+      if(!P.free(P.x,h+0.02,P.z)) return null;
+      for(const extra of [0.42,0.25,0.12]){ const x=P.x+fx*(d+extra), z=P.z+fz*(d+extra); if(Math.abs(x)<World.HALF-1&&Math.abs(z)<World.HALF-1&&World.height(x,z)<h&&P.free(x,h+0.02,z)) return {x,y:h+0.001,z}; }
+      return null;
+    }
+    return null;
+  },
+  /* ارتفاع ما تحت قدمي اللاعب */
+  floor(P){ const b=this.top(P.x,P.z,P.half,-1,P.y+0.02); return Math.max(World.height(P.x,P.z),b===null?0:Math.min(b,P.y+0.02),0); },
+  start(P,to){
+    const up=to.y>P.y, h=Math.abs(to.y-P.y);
+    P.climb={t:0,up,dur:up?0.5+h*0.2:0.34+h*0.14,from:{x:P.x,y:P.y,z:P.z},to};
+    P.vx=P.vy=P.vz=0; P.aim=0; P.healT=0; P.running=false; Weapons.reloading=false; Weapons.burstLeft=0; HUD.ammo(); Sound.play('jump');
+  },
+  step(P,dt){
+    const c=P.climb; c.t+=dt; const k=clamp(c.t/c.dur,0,1), f=c.from, to=c.to;
+    /* الصعود: يرفع جسمه أولاً ثم يتقدم فوق الحافة. النزول: يتدلى ثم يسقط بخفة */
+    const ky=c.up?ease(clamp(k/0.7,0,1)):k*k, kh=c.up?ease(clamp((k-0.45)/0.55,0,1)):ease(k);
+    P.x=lerp(f.x,to.x,kh); P.z=lerp(f.z,to.z,kh); P.y=lerp(f.y,to.y,ky);
+    if(k>=1){ P.climb=null; P.ground=true; P.vy=0; P.landV-=c.up?0.7:1.6; Sound.play('land'); }
+  }
+};
 
 /* ===================== القتال: الأشعة، المقذوفات، الجسيمات، أهداف التدريب ===================== */
 const Combat={
@@ -2940,7 +3285,7 @@ const Vehicles={
     const limit={low:28,medium:55,high:130}[Settings.d.models], shadows=Settings.d.shadows;
     for(const t of this.tanks){
       if(t.stored) continue;
-      const d=Math.hypot(t.x-cam.x,t.z-cam.z); if(d>230) continue;
+      const d=Math.hypot(t.x-cam.x,t.z-cam.z); if(d>230||!Game.seen(t.x,t.y+1.5,t.z,7)) continue;
       const P=this.parts[t.team], dark=t.dead?-0.72:(t.flash||0);
       const fx=-Math.sin(t.yaw)*2.5, fz=-Math.cos(t.yaw)*2.5, tilt=World.terr?Math.atan2(World.height(t.x+fx,t.z+fz)-World.height(t.x-fx,t.z-fz),5):0;
       const root=M.chain(M.t(t.x,t.y,t.z),M.ry(t.yaw),M.rx(tilt)), body=M.mul(root,M.t(0,t.dead?-0.12:Math.sin(t.phase*4)*0.012*(Math.abs(t.v)>0.5),0));
@@ -2951,7 +3296,7 @@ const Vehicles={
     }
     for(const j of this.jets){
       if(j.stored) continue;
-      if(Math.hypot(j.x-cam.x,j.z-cam.z)>330) continue;
+      if(Math.hypot(j.x-cam.x,j.z-cam.z)>330||!Game.seen(j.x,j.y,j.z,8)) continue;
       const J=this.jetMesh[j.team], m=M.chain(M.t(j.x,j.y,j.z),M.ry(j.yaw),M.rx(j.pitch),M.rz(j.roll));
       draw(J.body,m,1,j.dead?-0.72:(j.flash||0));
       if(j.state==='parked') for(const [a,b] of [[0,-3.5],[-1.4,1.5],[1.4,1.5]]){ const c=Math.cos(j.yaw), s=Math.sin(j.yaw); draw(this.gear,M.t(j.x+a*c+b*s,j.y-1.75,j.z-a*s+b*c)); }
@@ -3484,7 +3829,10 @@ const HUD={
   mode(){ const m=Match.mode; $('board').hidden=m!=='tdm'&&m!=='online'&&m!=='conquest'; $('zones').hidden=$('zmarks').hidden=m!=='conquest'; $('capbox').hidden=true; $('cnote').style.opacity=0; $('feed').classList.toggle('low',m==='conquest'); $('counts').hidden=m==='training'; $('train').hidden=m!=='training'; $('hp').hidden=false; this.cache={}; this.ammo(); },
   /* رسم المنظار حسب السلاح، ومسافة الهدف الحقيقية تحت المنتصف */
   sight(kind,dt){
-    const el=$('scope'); if(el.dataset.k!==kind){ el.dataset.k=kind; el.innerHTML=`<svg viewBox="-100 -100 200 200"><defs><clipPath id="lensclip"><circle r="96"/></clipPath></defs><circle r="96" fill="rgba(120,170,220,.05)"/><g clip-path="url(#lensclip)">${SIGHTS[kind]}</g><circle r="97" fill="none" stroke="#0b0f17" stroke-width="4" opacity=".9"/><circle r="94.4" fill="none" stroke="#9fd0ff" stroke-width=".7" opacity=".55"/></svg><b></b>`; this.rangeT=0; }
+    const el=$('scope'), pip=Game.lensR>0, key=kind+(pip?'@'+Math.round(Game.lensR):''); if(el.dataset.k!==key){ el.dataset.k=key; el.classList.toggle('pip',pip);
+      /* داخل العدسة ثلاثية الأبعاد: علامة التصويب فقط، بلا غشاوة ولا إطار مرسوم */
+      if(pip){ el.style.setProperty('--lens',(Game.lensR*2*200/194).toFixed(0)+'px'); el.innerHTML=`<svg viewBox="-100 -100 200 200"><defs><clipPath id="lensclip"><circle r="96"/></clipPath></defs><g clip-path="url(#lensclip)">${SIGHTS[kind].replace(/<rect[^>]*>/g,'').replace(/<circle r="78"[^>]*>/,'')}<circle r="93" fill="none" stroke="#000" stroke-width="9" opacity=".32"/></g></svg><b></b>`; }
+      else el.innerHTML=`<svg viewBox="-100 -100 200 200"><defs><clipPath id="lensclip"><circle r="96"/></clipPath></defs><circle r="96" fill="rgba(120,170,220,.05)"/><g clip-path="url(#lensclip)">${SIGHTS[kind]}</g><circle r="97" fill="none" stroke="#0b0f17" stroke-width="4" opacity=".9"/><circle r="94.4" fill="none" stroke="#9fd0ff" stroke-width=".7" opacity=".55"/></svg><b></b>`; this.rangeT=0; }
     if(!['pgo','ring','arc','x4','x6','x8'].includes(kind)||(this.rangeT-=dt)>0) return;
     this.rangeT=0.2; const c=Player.camera(), hit=Combat.ray([c.x,c.y,c.z],forward(Player.yaw,Player.pitch),['x4','x6','x8'].includes(kind)?500:150,Player);
     el.lastChild.textContent=hit?Math.round(hit.t)+' m':'--- m';
@@ -3494,13 +3842,14 @@ const HUD={
     this.spread=approach(this.spread,Player.moving*(Player.running?8:3)+Weapons.cfg.spread*180,10,dt); this.hitT=Math.max(0,this.hitT-dt); this.dmgT=Math.max(0,this.dmgT-dt);
     $('cross').style.setProperty('--gap',this.spread.toFixed(1)+'px'); $('hit').style.opacity=this.hitT>0?1:0;
     const sk=Optics.sight(Weapons.cfg), scoped=Optics.zoomOn()&&!!sk&&Player.aim>0.85&&Player.alive;
-    this.healRing(); $('scope').hidden=!scoped; $('cross').hidden=scoped||!Player.alive;
+    const lens=Pip.key(); this.healRing(); $('scope').hidden=!scoped||(!!lens&&!Game.lensR); $('cross').hidden=scoped||!Player.alive;
     if(scoped) this.sight(sk,dt);
     $('hurt').style.opacity=clamp(this.dmgT+(100-Player.hp)/140,0,0.9).toFixed(2);
     const by=this.dmgFrom;
     if(this.dmgT>0&&by&&by!==Player){ const a=Math.atan2(by.x-Player.x,-(by.z-Player.z))+Player.yaw; $('dir').style.transform=`rotate(${a}rad)`; $('dir').style.opacity=1; } else $('dir').style.opacity=0;
     const v=Player.vehicle, pc=v?v.hp/v.max*100:Player.hp;
     this.set('hpv',String(Math.ceil(Math.max(0,v?v.hp:Player.hp)))); $('hpbar').style.width=Math.max(0,pc)+'%';
+    { const b=$('jump'), k=Player.canClimb, label=t(k?'climb':'jump'); if(b.textContent!==label) b.textContent=label; }
     this.set('heal',`${t('heal')} ×${Player.bandages}`); $('heal').classList.toggle('dim',Player.bandages<=0||Player.hp>=100);
     if(v) this.set('vrocket',`${t('vrocket')}<small>${v.rockets}</small>`);
     this.set('counts',`${t('myk')} <b>${Player.kills}</b> &nbsp; ${t('myv')} <b>${Player.vehicleKills}</b>`);
@@ -3517,6 +3866,7 @@ const HUD={
     const put=(x,y,z,html,color)=>{ const cw=vp[3]*x+vp[7]*y+vp[11]*z+vp[15]; if(cw<0.5) return;
       const sx=((vp[0]*x+vp[4]*y+vp[8]*z+vp[12])/cw*0.5+0.5)*VW, sy=(0.5-(vp[1]*x+vp[5]*y+vp[9]*z+vp[13])/cw*0.5)*VH;
       if(sx<0||sx>VW||sy<0||sy>VH) return;
+      if(Game.lensR&&Math.hypot(sx-VW/2,sy-VH/2)>Game.lensR*0.95) return; /* خارج العدسة */
       let el=this.tags[n]; if(!el){ el=this.tags[n]=document.createElement('div'); el.className='tag'; $('tags').appendChild(el); }
       el.hidden=false; if(el.html!==html){ el.html=html; el.innerHTML=html; } el.style.color=color; el.style.transform=`translate(${sx}px,${sy}px) translate(-50%,-100%)`; n++; };
     if(Match.mode!=='demo'&&Game.state!=='results'){
@@ -3693,7 +4043,7 @@ const UI={
     $('pname').addEventListener('change',e=>{ Profile.d.name=e.target.value.trim().slice(0,14)||'لاعب'; e.target.value=Profile.d.name; Profile.save(); });
     $('msetup').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b||this.busy) return; Sound.init(); Sound.play('uiClick'); const d=Profile.d;
       if(b.dataset.step){ const k=b.dataset.step, up=+b.dataset.d; d[k]=k==='players'?clamp(d.players+up*2,2,20):clamp(d[k]+up,0,6); }
-      else { const k=b.dataset.cfg, v=k==='map'||k==='mode'?b.dataset.v:+b.dataset.v; const changed=d[k]!==v; d[k]=v; if(k==='map'&&changed) this.withMap(v,()=>Match.demo()); }
+      else { const k=b.dataset.cfg, v=k==='map'||k==='mode'||k==='weather'?b.dataset.v:+b.dataset.v; const changed=d[k]!==v; d[k]=v; if(k==='map'&&changed) this.withMap(v,()=>Match.demo()); }
       Profile.save(); this.fillSetup(); });
     $('loadout').addEventListener('click',e=>{
       const b=e.target.closest('button.opt'); if(!b) return; Sound.init(); Sound.play('uiClick'); const d=b.dataset;
@@ -3734,7 +4084,7 @@ const UI={
   fillSetup(){ const d=Profile.d, conq=d.mode==='conquest';
     const chips=(label,key,list,name)=>`<div class="mrow"><span>${t(label)}</span><div>${list.map(v=>`<button class="opt${d[key]===v?' on':''}" data-cfg="${key}" data-v="${v}">${name?name(v):v}</button>`).join('')}</div></div>`;
     const step=(label,key)=>`<div class="mrow"><span>${t(label)}</span><div dir="ltr"><button class="opt" data-step="${key}" data-d="-1">−</button><b>${d[key]}</b><button class="opt" data-step="${key}" data-d="1">+</button></div></div>`;
-    $('msetup').innerHTML=chips('map','map',['city','desert','snow'],t)+chips('mode','mode',['tdm','conquest'],v=>t(v==='tdm'?'modeTdm':'modeConq'))+step('players','players')+
+    $('msetup').innerHTML=chips('map','map',['city','desert','snow'],t)+(d.map==='city'?chips('weather','weather',['clear','rain'],v=>t('w'+v)):'')+chips('mode','mode',['tdm','conquest'],v=>t(v==='tdm'?'modeTdm':'modeConq'))+step('players','players')+
       (conq?chips('target','target',[150,300,500]):chips('limit','limit',[15,25,40,60])+chips('minutes','minutes',[3,5,8,12]))+step('tanksN','tanks')+step('jetsN','jets'); },
   /* تحميل الخريطة المختارة (مع رسالة، لأن البناء يأخذ لحظات) */
   withMap(name,fn){
@@ -3807,7 +4157,8 @@ const Game={
   camera(){
     if(this.shot) return this.shot;
     if(Match.mode==='demo'){ const a=this.time*0.06; const x=Math.sin(a)*48, z=Math.cos(a)*48; return {x,y:(World.name==='snow'?24:17)+Math.sin(a*2.3)*4,z,yaw:a+0.18,pitch:-0.3,roll:0,fov:1.05}; }
-    const c=Player.camera(); if(!Player.vehicle) c.fov=lerp(Player.running?1.34:1.25,1.25/Optics.zoom(Weapons.cfg),ease(Player.aim)); return c;
+    const c=Player.camera(); if(!Player.vehicle){ /* مع سكوب مركّب: الشاشة تبقى بتكبير خفيف والتكبير الحقيقي داخل العدسة */
+      const zm=Optics.zoomOn()&&Optics.of(Weapons.cfg.id)?1.15:Optics.zoom(Weapons.cfg); c.fov=lerp(Player.running?1.34:1.25,1.25/zm,ease(Player.aim)); } return c;
   },
   render(dt){
     const aspect=VW/VH, q=this.quality();
@@ -3820,44 +4171,69 @@ const Game={
     Stats.draws=0; Stats.tris=0;
     this.fov=approach(this.fov,cam.fov,14,dt||0.016);
     const vfov=aspect>1.2?this.fov*0.96:this.fov*1.15;
-    const f=forward(cam.yaw,cam.pitch), r=[Math.cos(cam.yaw),0,-Math.sin(cam.yaw)];
+    /* مع العدسة: المحيط ليس محل النظر، فتُخفَّف تفاصيله */
+    const vp=this.scene(cam,vfov,aspect,Pip.key()?Object.assign({},q,{detail:q.detail*0.6,view:q.view*0.8}):q,sm);
+    const pip=Pip.key(), hands=this.state!=='menu'&&this.state!=='results'&&Match.mode!=='demo'&&Player.alive&&!Player.vehicle&&!this.shot;
+    let aimVP=vp; this.lensR=0;
+    if(pip){ /* السلاح أولاً، ثم العالم المكبّر داخل العدسة فوقه، ثم إطار المنظار */
+      Pip.offset(aspect); gl.clear(gl.DEPTH_BUFFER_BIT); ViewModel.render(aspect);
+      const zf=1.25/SCOPES[pip].z, lv=aspect>1.2?zf*0.96:zf*1.15;
+      Pip.begin(pip); useQuality(q.q); /* لا نرسم إلا ما يقع داخل دائرة العدسة */
+      const cull=2*Math.atan(Math.tan(lv/2)*Pip.R[pip]*1.12); aimVP=this.scene(cam,lv,aspect,q,sm,cull); Pip.end(); this.lensR=Pip.R[pip]*VH/2;
+      gl.uniformMatrix4fv(U.uVP,false,vp);
+    }
+    if(Match.mode==='conquest') Conquest.markers(vp);
+    Marks.update(aimVP,cam,dt||0.016);
+    Pad.marker(vp);
+    HUD.nametags(aimVP,cam);
+    if(pip) Pip.housing(pip,aspect);
+    else if(hands){ gl.clear(gl.DEPTH_BUFFER_BIT); ViewModel.render(aspect); }
+  },
+  /* كل ما في العالم بكاميرا واحدة وزاوية رؤية معيّنة؛ يعيد مصفوفة الإسقاط */
+  /* أثناء رسم العدسة: هل الجسم (بنصف قطر r) داخل مخروط الرؤية؟ */
+  cone:null,
+  seen(x,y,z,r){ const c=this.cone; if(!c) return true; const dx=x-c.x, dy=y-c.y, dz=z-c.z, d=Math.hypot(dx,dy,dz); return d<r*2||(dx*c.f[0]+dy*c.f[1]+dz*c.f[2])/d>Math.cos(Math.min(3,c.half+Math.asin(Math.min(1,r/d)))); },
+  scene(cam,vfov,aspect,q,sm,cull){
+    const sun=World.sun, W=Atmos.look(), fog=W.fog;
+    const f=forward(cam.yaw,cam.pitch);
+    this.cone=cull?{x:cam.x,y:cam.y,z:cam.z,f,half:cull/2}:null;
+    const r=[Math.cos(cam.yaw),0,-Math.sin(cam.yaw)];
     const u=[r[1]*f[2]-r[2]*f[1], r[2]*f[0]-r[0]*f[2], r[0]*f[1]-r[1]*f[0]];
     gl.disable(gl.DEPTH_TEST); gl.useProgram(skyProg);
     for(const i of [1,2,3]) gl.disableVertexAttribArray(i);
     gl.bindBuffer(gl.ARRAY_BUFFER,skyBuf); gl.enableVertexAttribArray(skyP); gl.vertexAttribPointer(skyP,2,gl.FLOAT,false,0,0);
     const tn=Math.tan(vfov/2);
-    gl.uniform3fv(SU.uF,f); gl.uniform3fv(SU.uR,r); gl.uniform3fv(SU.uU,u); gl.uniform3fv(SU.uSun,sun); gl.uniform3fv(SU.uFog,fog); gl.uniform2f(SU.uT,tn*aspect,tn); gl.uniform1f(SU.uClouds,q.clouds); gl.uniform1f(SU.uTime,this.time);
+    gl.uniform3fv(SU.uF,f); gl.uniform3fv(SU.uR,r); gl.uniform3fv(SU.uU,u); gl.uniform3fv(SU.uSun,sun); gl.uniform3fv(SU.uFog,fog); gl.uniform2f(SU.uT,tn*aspect,tn); gl.uniform1f(SU.uClouds,q.clouds); gl.uniform1f(SU.uTime,this.time); gl.uniform1f(SU.uOver,W.over);
     gl.drawArrays(gl.TRIANGLES,0,3);
     gl.useProgram(prog); for(const a of Object.values(A)) gl.enableVertexAttribArray(a); gl.enable(gl.DEPTH_TEST);
     const view=M.chain(M.rz(-cam.roll),M.rx(-cam.pitch),M.ry(-cam.yaw),M.t(-cam.x,-cam.y,-cam.z)), vp=M.mul(M.persp(vfov,aspect,0.12,900),view);
     gl.uniformMatrix4fv(U.uVP,false,vp);
-    gl.uniform3f(U.uEye,cam.x,cam.y,cam.z); gl.uniform3fv(U.uSun,sun); gl.uniform3fv(U.uFog,fog); gl.uniform1f(U.uFogD,q.fog*World.fogK);
-    gl.uniform1f(U.uRefl,q.refl||Settings.d.models!=='low'?1:0); gl.uniform1f(U.uShadow,Settings.d.shadows?0.78:0); gl.uniform1f(U.uHalf,World.HALF);
+    gl.uniform3f(U.uEye,cam.x,cam.y,cam.z); gl.uniform3fv(U.uSun,sun); gl.uniform3fv(U.uFog,fog); gl.uniform1f(U.uFogD,q.fog*World.fogK*W.fogK);
+    gl.uniform3fv(U.uSunC,W.sun); gl.uniform3fv(U.uAmb,W.amb); gl.uniform1f(U.uWet,W.wet);
+    gl.uniform1f(U.uRefl,q.refl||Settings.d.models!=='low'?1:0); gl.uniform1f(U.uShadow,Settings.d.shadows?(W.over>0.5?0.45:0.84):0); gl.uniform1f(U.uHalf,World.HALF);
     gl.uniform1f(U.uSmapOn,sm&&sm.ok?1:0); gl.uniform1f(U.uNB,0.14);
     if(sm&&sm.ok){ gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D,sm.tex); gl.activeTexture(gl.TEXTURE0); gl.uniformMatrix4fv(U.uL,false,sm.m); gl.uniform1f(U.uTexel,1/sm.size); }
-    World.render(vp,cam,Settings.d.models==='high'?Math.max(q.detail,60):q.detail,q.view);
+    World.render(cull?M.mul(M.persp(cull,1,0.12,900),view):vp,cam,Settings.d.models==='high'?Math.max(q.detail,60):q.detail,q.view);
     Vehicles.render(cam);
     if(Match.mode!=='demo') Pad.render();
     if(Match.mode==='conquest') Conquest.render(cam);
     if(Settings.d.shadows){ blend(true); for(const a of Match.bots) if(a.alive&&Math.hypot(a.x-cam.x,a.z-cam.z)<60) Soldiers.shadowAt(a.x,a.y,a.z); blend(false); }
     if(Match.mode==='training') Targets.render();
     const reach=World.view*q.view, fx=-Math.sin(cam.yaw), fz=-Math.cos(cam.yaw);
-    for(const b of Match.bots){ const dx=b.x-cam.x, dz=b.z-cam.z, d=Math.hypot(dx,dz); if(d>reach||(d>12&&dx*fx+dz*fz<d*0.25)) continue; b.render(); }
-    if(this.extra) this.extra();
+    for(const b of Match.bots){ const dx=b.x-cam.x, dz=b.z-cam.z, d=Math.hypot(dx,dz); if(d>reach||(d>12&&dx*fx+dz*fz<d*0.25)||!this.seen(b.x,b.y+1,b.z,1.5)) continue; b.render(); }
     FX.render();
     Vehicles.renderTrails();
     Trails.render(cam);
-    if(Match.mode==='conquest') Conquest.markers(vp);
-    Marks.update(vp,cam,dt||0.016);
-    Pad.marker(vp);
-    HUD.nametags(vp,cam);
-    if(this.state!=='menu'&&this.state!=='results'&&Match.mode!=='demo'&&Player.alive&&!Player.vehicle&&!this.shot){ gl.clear(gl.DEPTH_BUFFER_BIT); ViewModel.render(aspect); }
+    Atmos.render(vp,cam,vfov,this.time);
+    if(this.extra) this.extra();
+    this.cone=null;
+    return vp;
   },
   renderPreview(aspect){
     const P=UI.preview, w=WEAPONS[P.id];
     useQuality(this.quality().q); for(const a of Object.values(A)) gl.enableVertexAttribArray(a); gl.enable(gl.DEPTH_TEST);
     gl.uniformMatrix4fv(U.uVP,false,M.persp(0.85,aspect,0.05,20));
-    gl.uniform3f(U.uEye,0,0,0); gl.uniform1f(U.uFogD,0); gl.uniform3f(U.uSun,0.4,0.7,0.6); gl.uniform1f(U.uRefl,1); gl.uniform1f(U.uShadow,0); gl.uniform1f(U.uSmapOn,0);
+    gl.uniform3f(U.uEye,0,0,0); gl.uniform1f(U.uFogD,0); gl.uniform3f(U.uSunC,1.22,1,0.7); gl.uniform3f(U.uAmb,1,1,1); gl.uniform1f(U.uWet,0); gl.uniform3f(U.uSun,0.4,0.7,0.6); gl.uniform1f(U.uRefl,1); gl.uniform1f(U.uShadow,0); gl.uniform1f(U.uSmapOn,0);
     const center=w.kind==='grenade'?0:(-w.muzzle-0.25)/2;
     /* نزيح المجسم لمنتصف المساحة الظاهرة يسار قائمة الاختيار */
     const shift=-Math.tan(0.425)*aspect*Math.min(0.44,340/VW)*P.dist*(w.kind==='grenade'?0.45:1);
@@ -3868,7 +4244,7 @@ const Game={
   },
   step(dt){
     this.time+=dt;
-    Sound.update(dt); Boom.update(dt);
+    Sound.update(dt); Boom.update(dt); Atmos.update();
     Net.update(dt);
     /* في الأونلاين المباراة لا تتوقف عند فتح القائمة */
     if(this.state==='pause'&&Match.mode!=='online') return;

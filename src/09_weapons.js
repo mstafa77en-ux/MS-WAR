@@ -25,7 +25,7 @@ const Weapons={
   reset(){ this.slot=0; this.cool=0; this.swapping=true; this.swapped=true; this.swapT=SWAP_TIME/2; this.shots=0; this.refill(); },
     startReload(){ if(this.reloading||this.swapping||this.ammo[this.slot]===this.cfg.mag) return; this.reloading=true; this.reloadT=0; this.burstLeft=0; Sound.play('reload'); HUD.ammo(); },
   update(dt){
-    if(!Player.alive||Player.vehicle){ Input.swap=Input.reload=false; this.spin=0; Sound.stopShot('player'); return; }
+    if(!Player.alive||Player.vehicle||Player.climb){ Input.swap=Input.reload=false; this.spin=0; Sound.stopShot('player'); return; }
     this.spin=clamp(this.spin+(Input.fire&&this.cfg.spin&&!this.reloading?dt:-dt)/(this.cfg.spin||0.35),0,1);
     if(!Input.fire||this.reloading||this.swapping) Sound.stopShot('player');
     this.cool-=dt;
@@ -131,8 +131,15 @@ const ViewModel={
     this.kickV+=(-this.kick*260-this.kickV*24)*dt; this.kick+=this.kickV*dt; this.flash-=dt;
     const [lx,ly]=Player.lastLook||[0,0];
     this.swayX=approach(this.swayX,clamp(-lx*0.0016,-0.05,0.05),9,dt); this.swayY=approach(this.swayY,clamp(ly*0.0016,-0.05,0.05),9,dt);
+    this.stow=Player.climb?Math.min(1,(this.stow||0)+dt*6):approach(this.stow||0,0,9,dt);
     this.runT=approach(this.runT,Player.running&&Player.ground&&!Input.fire&&!Weapons.reloading?1:0,9,dt);
     this.air=approach(this.air,Player.ground?0:clamp(-Player.vy*0.012,-0.07,0.09),8,dt);
+  },
+  /* اليدان تمسكان الحافة: تمتدان للأمام ثم تدفعان للأسفل */
+  climbRender(aspect,team){
+    const c=Player.climb, k=clamp(c.t/c.dur,0,1), [right,left]=this.heals[team], narrow=aspect<1.5?0.8:1;
+    const reach=ease(clamp(k/0.2,0,1)), push=ease(clamp((k-(c.up?0.3:0.55))/0.55,0,1)), y=lerp(-0.62,c.up?-0.14:-0.2,reach)-push*0.55, z=lerp(-0.55,-0.72,reach)+push*0.22;
+    for(const [arm,s,lag] of [[right,1,0],[left,-1,0.05]]) draw(arm,M.chain(M.t(s*0.27*narrow,y-lag*(1-push),z),M.ry(s*0.22),M.rx(0.3+push*0.55),M.rz(-s*0.35)));
   },
   render(aspect){
     const W=Weapons, w=W.cfg, p=this.parts[w.id], m=Player.moving, r=ease(this.runT), idle=1-m, a=ease(Player.aim);
@@ -140,7 +147,10 @@ const ViewModel={
     const bs=Math.sin(Player.bob), nade=w.kind==='grenade', mini=id=>w.id===id, bc=Math.abs(Math.cos(Player.bob)), still=1-a*0.8;
     let x=lerp(0.21,0,a)+this.swayX*still + bs*0.018*m*(1+r)*still, y=lerp(-0.235,-0.19,a)+this.swayY*still + (Math.sin(this.t*1.9)*0.006*idle - bc*0.018*m*(1+r))*still + this.air*still + Player.land*0.28, z=lerp(-0.56,-0.5,a);
     /* مع العدسة تبقى القطعة ظاهرة أسفل الشاشة بملحقها */
-    y-=lens*0.072;
+    const pipK=Optics.zoomOn()?Optics.of(w.id):null;
+    if(!pipK) y-=lens*0.072;
+    else { /* مع السكوب المركّب: السلاح ينزل حتى تبقى سكته تحت إطار العدسة */
+      const k=ease(clamp((Player.aim-0.45)/0.4,0,1)), mt=Optics.MOUNT[w.id], tn=Math.tan((aspect>1.2?0.95:1.2)/2), top=-(Pip.R[pipK]*1.06+0.02)*tn*-(z+mt[2]); y=lerp(y,top-(mt[1]-0.06),k); x=lerp(x,-mt[0],k); }
     let rx=(this.swayY*1.2 + Math.sin(this.t*1.9+1)*0.008*idle)*still + this.air*0.9*still, ry=this.swayX*1.4*still, rz=bs*0.02*m*still;
     x=lerp(x,0.14+bs*0.05,r); y-=0.04*r; ry+=0.75*r; rx-=0.18*r; rz+=0.22*r;
     z+=this.kick*0.11; y+=this.kick*0.015*still; rx+=this.kick*0.17*still;
@@ -151,6 +161,8 @@ const ViewModel={
       else { const u=(k-0.5)*2, o=1-(1+2.4*Math.pow(u-1,3)+1.4*Math.pow(u-1,2)); y-=o*0.42; rz+=o*0.8; ry-=o*0.7; x+=o*0.04; glint=Math.sin(Math.PI*clamp((u-0.4)/0.6,0,1))*0.32; } }
     const heal=Player.healT>0?ease(clamp(Player.healT/0.3,0,1))*(1-ease(clamp((Player.healT-HEAL_TIME+0.25)/0.25,0,1))):0;
     y-=heal*0.6; rz+=heal*0.6; rx-=heal*0.4;
+    /* التسلق: السلاح يُنزل على جنب ثم يرجع لليد */
+    const stow=ease(clamp(this.stow||0,0,1)); y-=stow*0.8; x+=stow*0.25; rz-=stow*0.9; ry+=stow*0.5;
     let magY=0, magZ=0, [hx,hy,hz]=HANDS[w.id];
     if(mini('minigun')){ y-=0.09; z+=0.05; }
     if(mini('at4')||mini('rpg')){ y+=0.01; z+=0.08; }
@@ -171,12 +183,13 @@ const ViewModel={
     gl.uniformMatrix4fv(U.uVP,false,M.persp(aspect>1.2?0.95:1.2,aspect,0.02,10));
     gl.uniform3f(U.uEye,0,0,0); gl.uniform1f(U.uFogD,0); gl.uniform3f(U.uSun,0.35,0.8,0.48); gl.uniform1f(U.uShadow,0); gl.uniform1f(U.uSmapOn,0); gl.uniform1f(U.uRefl,1);
     const team=Match.mode==='tdm'||Match.mode==='online'||Match.mode==='conquest'?Player.team:'none', arms=this.arms[team];
+    if(Player.climb){ this.climbRender(aspect,team); if(stow>0.97) return; gl.uniformMatrix4fv(U.uVP,false,M.persp(aspect>1.2?0.95:1.2,aspect,0.02,10)); }
     if(Player.healT>0&&heal>0.98){ this.healRender(base,aspect,team); return; }
     if(Game.quality().q){ const list=[[p.body,base],[arms[0],M.mul(base,M.t(0.018,-0.09,0.035))],[arms[1],M.chain(base,M.t(hx-0.02,hy,hz),M.rz(-0.25))]];
       if(!nade&&w.id!=='rpg') list.push([p.mag,M.mul(base,M.t(0,magY,magZ))]);
-      const k=Optics.of(w.id); if(k){ const mt=Optics.MOUNT[w.id]; list.push([Optics.mesh(k),M.mul(base,M.t(mt[0],mt[1],mt[2]))]); }
+      const k=Pip.key()?null:Optics.of(w.id); if(k){ const mt=Optics.MOUNT[w.id]; list.push([Optics.mesh(k),M.mul(base,M.t(mt[0],mt[1],mt[2]))]); }
       GearShadow.apply(list,xfP(base,[0,0,-0.2]),0.85,[0.35,0.8,0.48]); }
-    draw(p.body,base,1,glint); Optics.draw(w.id,base,glint);
+    draw(p.body,base,1,glint); if(!Pip.key()) Optics.draw(w.id,base,glint);
     if(w.id==='minigun') draw(p.mag,M.chain(base,M.rz(this.barrel||0)));
     else if(w.id==='shotgun') draw(p.mag,M.mul(base,M.t(0,0,magZ+(W.cool>0.25&&W.cool<0.6?0.09:0))));
     else if(nade){ if(!thrown&&W.ammo[W.slot]>0) draw(p.mag,M.mul(base,M.t(0,magY+0.01,-0.03))); }

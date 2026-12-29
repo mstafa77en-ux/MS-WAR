@@ -41,7 +41,17 @@ const Sound={
   /* صوت إطلاق سلاح: المقطع المرفوع إن وُجد، وإلا الصوت المؤقت الخاص بهذا السلاح فقط */
   shot(w,key,x,y,z){
     if(!this.ctx||Match.mode==='demo') return; const mine=key==='player', now=this.ctx.currentTime, buf=Clips.buf[w.id];
-    const h=mine?{gain:1,cut:20000,pan:0,wet:0.08}:this.hear(x,y,z,10); if(!mine&&h.gain<0.015) return;
+    const h=mine?{gain:1,cut:20000,pan:0,wet:0.08}:this.hear(x,y,z,10);
+    /* رمي العدو من بعيد: دوي خاص يُسمع لمسافة طويلة ويوصل متأخراً بسرعة الصوت */
+    if(!buf&&Guns.has(w.id)){
+      const far=!mine&&h.d>48; if(!mine&&(h.d>420||(!far&&h.gain<0.015))) return;
+      if(!mine){ this.recent=this.recent.filter(t=>now-t<0.25); if(this.recent.length>14) return; this.recent.push(now); }
+      const ch=this.chain('weapon');
+      this.place(ch,far?{gain:clamp(0.62*Math.pow(48/h.d,0.75),0,0.62),cut:clamp(5200-h.d*14,900,4500),pan:h.pan,wet:0.2}:h,mine?0.85:0.9);
+      const src=this.ctx.createBufferSource(); src.buffer=Guns.buffer(this.ctx,w.id,far); src.playbackRate.value=0.96+Math.random()*0.08;
+      src.connect(ch.inp); this.track(src); src.start(now+(far?Math.min(0.7,h.d/343):0)); return;
+    }
+    if(!mine&&h.gain<0.015) return;
     const loop=buf&&w.auto&&buf.duration>0.45; let S=this.shots.get(key);
     if(S&&(S.id!==w.id||(S.loop&&!loop))){ this.stopShot(key); S=null; }
     if(loop){

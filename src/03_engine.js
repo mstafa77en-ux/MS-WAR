@@ -1,6 +1,6 @@
 /* ===================== محرك الرسم (WebGL): خامات، لمعان وخشونة، ظلال ناعمة، ضباب ===================== */
 const canvas=$('gl');
-const gl=canvas.getContext('webgl',{antialias:true,alpha:false,powerPreference:'high-performance'});
+const gl=canvas.getContext('webgl',{antialias:true,alpha:false,stencil:true,powerPreference:'high-performance'});
 if(!gl){ $('lpct').textContent='هذا المتصفح لا يدعم WebGL'; throw new Error('no webgl'); }
 /* أرقام الخامات: 0 عادي، 1 مضيء، 2 طابوق، 3 تراب، 4 خرسانة، 5 خشب، 6 صفيح، 7 إسفلت، 8 معدن مطلي، 9 زجاج، 10 عشب، 11 ظل ناعم، 12 دخان تكاثف */
 const VS=`attribute vec3 p; attribute vec3 n; attribute vec3 c; attribute float m;
@@ -12,7 +12,7 @@ precision highp float;
 precision mediump float;
 #endif
 varying vec3 vP,vN,vC,vO; varying float vm;
-uniform vec3 uEye,uSun,uFog; uniform float uFogD,uAlpha,uFlash,uTexOn,uScale,uRefl,uShadow,uHalf;
+uniform vec3 uEye,uSun,uFog,uSunC,uAmb; uniform float uWet, uFogD,uAlpha,uFlash,uTexOn,uScale,uRefl,uShadow,uHalf;
 uniform sampler2D uTex,uLight;
 #if Q>0
 uniform sampler2D uSmap; uniform mat4 uL; uniform float uSmapOn,uTexel,uNB;
@@ -104,7 +104,9 @@ void main(){
   /* ضوء سماء أزرق من فوق، ونور مرتد دافئ من الأرض، وعتمة خفيفة أسفل الجدران */
   vec3 sky=mix(vec3(0.31,0.27,0.22),vec3(0.46,0.57,0.80),N.y*0.5+0.5);
   float ao=abs(N.y)<0.5&&vm<19.5?mix(0.74,1.0,smoothstep(0.0,1.5,vP.y)):1.0;
-  vec3 lit=col*(sky*(1.0-sh*0.3)*ao+vec3(1.22,1.0,0.70)*d*0.78);
+  float wet=uWet*step(0.7,N.y)*step(vm,19.5);
+  col*=1.0-0.3*wet;
+  vec3 lit=col*(sky*uAmb*(1.0-sh*0.3)*ao+uSunC*d*0.78);
   if(uRefl>0.0){
     lit+=vec3(1.0,0.9,0.7)*pow(max(dot(N,normalize(uSun+V)),0.0),gloss)*spec*(1.0-sh);
     if(refl>0.0){ vec3 R=reflect(-V,N);
@@ -112,6 +114,8 @@ void main(){
       float fr=0.25+0.75*pow(1.0-max(dot(N,V),0.0),3.0);
       lit=mix(lit,env,refl*fr); }
   }
+  /* أرض مبتلة تعكس السماء */
+  if(wet>0.0){ float fr=pow(1.0-max(dot(N,V),0.0),3.0), pud=smoothstep(0.55,0.75,noise(vP.xz*0.35)); lit=mix(lit,uFog*1.12,clamp(0.08+fr*0.6+pud*0.22,0.0,0.75)); }
   /* حافة ضوء تفصل المعدات عن الخلفية */
   if(vm>19.5) lit+=vec3(0.42,0.52,0.72)*pow(1.0-max(dot(N,V),0.0),3.0)*0.3*(N.y*0.5+0.5);
   /* تدرج سينمائي: تباين ولون أغنى بدون حرق الإضاءة */
@@ -137,7 +141,7 @@ function program(vs,fs,attrs){
 /* ثلاث نسخ من المظلّل: خفيفة ومتوسطة وعالية، حتى لا يدفع الموبايل الضعيف ثمن المؤثرات */
 const HIGHP=gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER,gl.HIGH_FLOAT).precision>0;
 const A={p:0,n:1,c:2,m:3};
-const UNIFORMS=['uVP','uM','uEye','uSun','uFog','uFogD','uAlpha','uFlash','uTexOn','uScale','uTex','uLight','uRefl','uShadow','uHalf','uSmap','uL','uSmapOn','uTexel','uNB'];
+const UNIFORMS=['uVP','uM','uEye','uSun','uFog','uFogD','uAlpha','uFlash','uTexOn','uScale','uTex','uLight','uRefl','uShadow','uHalf','uSmap','uL','uSmapOn','uTexel','uNB','uSunC','uAmb','uWet'];
 const variants={}; let prog, U;
 function useQuality(q){
   if(!HIGHP) q=0;
@@ -148,7 +152,7 @@ function useQuality(q){
 }
 useQuality(0);
 const skyProg=program(`attribute vec2 p; varying vec2 v; void main(){ v=p; gl_Position=vec4(p,0.0,1.0); }`,
-`precision mediump float; varying vec2 v; uniform vec3 uF,uR,uU,uSun,uFog; uniform vec2 uT; uniform float uClouds,uTime;
+`precision mediump float; varying vec2 v; uniform vec3 uF,uR,uU,uSun,uFog; uniform vec2 uT; uniform float uClouds,uTime,uOver;
 float h(vec2 p){ return fract(sin(dot(p,vec2(12.99,78.23)))*43758.5); }
 float noise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x), mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x), f.y); }
 void main(){ vec3 d=normalize(uF+uR*v.x*uT.x+uU*v.y*uT.y);
@@ -156,9 +160,10 @@ void main(){ vec3 d=normalize(uF+uR*v.x*uT.x+uU*v.y*uT.y);
  if(uClouds>0.5 && d.y>0.02){ vec2 q=d.xz/(d.y+0.18)*1.6+uTime*0.008;
    float n=noise(q)*0.55+noise(q*2.3)*0.3+noise(q*5.1)*0.15;
    c=mix(c,vec3(1.0,0.95,0.9),smoothstep(0.52,0.82,n)*clamp(d.y*5.0,0.0,1.0)*0.8); }
- float s=max(dot(d,uSun),0.0); c+=vec3(1.0,0.82,0.52)*(pow(s,700.0)*1.3+pow(s,10.0)*0.24);
+ if(uOver>0.0){ vec2 q=d.xz/(abs(d.y)+0.22)*1.2+uTime*0.015; float n=noise(q)*0.65+noise(q*2.7)*0.35; c=mix(c,uFog*(0.82+0.36*n),uOver*(uOver>0.5?1.0:smoothstep(0.0,0.3,d.y))); }
+ float s=max(dot(d,uSun),0.0); c+=vec3(1.0,0.82,0.52)*(pow(s,700.0)*1.3+pow(s,10.0)*0.24)*(1.0-uOver);
  gl_FragColor=vec4(c,1.0); }`);
-const SU={}; for(const n of ['uF','uR','uU','uSun','uFog','uT','uClouds','uTime']) SU[n]=gl.getUniformLocation(skyProg,n);
+const SU={}; for(const n of ['uF','uR','uU','uSun','uFog','uT','uClouds','uTime','uOver']) SU[n]=gl.getUniformLocation(skyProg,n);
 const skyP=gl.getAttribLocation(skyProg,'p');
 const skyBuf=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,skyBuf); gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
 gl.useProgram(prog);

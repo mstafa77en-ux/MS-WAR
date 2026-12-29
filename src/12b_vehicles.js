@@ -428,7 +428,7 @@ const Vehicles={
     const limit={low:28,medium:55,high:130}[Settings.d.models], shadows=Settings.d.shadows;
     for(const t of this.tanks){
       if(t.stored) continue;
-      const d=Math.hypot(t.x-cam.x,t.z-cam.z); if(d>230) continue;
+      const d=Math.hypot(t.x-cam.x,t.z-cam.z); if(d>230||!Game.seen(t.x,t.y+1.5,t.z,7)) continue;
       const P=this.parts[t.team], dark=t.dead?-0.72:(t.flash||0);
       const fx=-Math.sin(t.yaw)*2.5, fz=-Math.cos(t.yaw)*2.5, tilt=World.terr?Math.atan2(World.height(t.x+fx,t.z+fz)-World.height(t.x-fx,t.z-fz),5):0;
       const root=M.chain(M.t(t.x,t.y,t.z),M.ry(t.yaw),M.rx(tilt)), body=M.mul(root,M.t(0,t.dead?-0.12:Math.sin(t.phase*4)*0.012*(Math.abs(t.v)>0.5),0));
@@ -439,7 +439,7 @@ const Vehicles={
     }
     for(const j of this.jets){
       if(j.stored) continue;
-      if(Math.hypot(j.x-cam.x,j.z-cam.z)>330) continue;
+      if(Math.hypot(j.x-cam.x,j.z-cam.z)>330||!Game.seen(j.x,j.y,j.z,8)) continue;
       const J=this.jetMesh[j.team], m=M.chain(M.t(j.x,j.y,j.z),M.ry(j.yaw),M.rx(j.pitch),M.rz(j.roll));
       draw(J.body,m,1,j.dead?-0.72:(j.flash||0));
       if(j.state==='parked') for(const [a,b] of [[0,-3.5],[-1.4,1.5],[1.4,1.5]]){ const c=Math.cos(j.yaw), s=Math.sin(j.yaw); draw(this.gear,M.t(j.x+a*c+b*s,j.y-1.75,j.z-a*s+b*c)); }

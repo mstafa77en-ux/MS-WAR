@@ -16,7 +16,8 @@ const Game={
   camera(){
     if(this.shot) return this.shot;
     if(Match.mode==='demo'){ const a=this.time*0.06; const x=Math.sin(a)*48, z=Math.cos(a)*48; return {x,y:(World.name==='snow'?24:17)+Math.sin(a*2.3)*4,z,yaw:a+0.18,pitch:-0.3,roll:0,fov:1.05}; }
-    const c=Player.camera(); if(!Player.vehicle) c.fov=lerp(Player.running?1.34:1.25,1.25/Optics.zoom(Weapons.cfg),ease(Player.aim)); return c;
+    const c=Player.camera(); if(!Player.vehicle){ /* مع سكوب مركّب: الشاشة تبقى بتكبير خفيف والتكبير الحقيقي داخل العدسة */
+      const zm=Optics.zoomOn()&&Optics.of(Weapons.cfg.id)?1.15:Optics.zoom(Weapons.cfg); c.fov=lerp(Player.running?1.34:1.25,1.25/zm,ease(Player.aim)); } return c;
   },
   render(dt){
     const aspect=VW/VH, q=this.quality();
@@ -29,44 +30,69 @@ const Game={
     Stats.draws=0; Stats.tris=0;
     this.fov=approach(this.fov,cam.fov,14,dt||0.016);
     const vfov=aspect>1.2?this.fov*0.96:this.fov*1.15;
-    const f=forward(cam.yaw,cam.pitch), r=[Math.cos(cam.yaw),0,-Math.sin(cam.yaw)];
+    /* مع العدسة: المحيط ليس محل النظر، فتُخفَّف تفاصيله */
+    const vp=this.scene(cam,vfov,aspect,Pip.key()?Object.assign({},q,{detail:q.detail*0.6,view:q.view*0.8}):q,sm);
+    const pip=Pip.key(), hands=this.state!=='menu'&&this.state!=='results'&&Match.mode!=='demo'&&Player.alive&&!Player.vehicle&&!this.shot;
+    let aimVP=vp; this.lensR=0;
+    if(pip){ /* السلاح أولاً، ثم العالم المكبّر داخل العدسة فوقه، ثم إطار المنظار */
+      Pip.offset(aspect); gl.clear(gl.DEPTH_BUFFER_BIT); ViewModel.render(aspect);
+      const zf=1.25/SCOPES[pip].z, lv=aspect>1.2?zf*0.96:zf*1.15;
+      Pip.begin(pip); useQuality(q.q); /* لا نرسم إلا ما يقع داخل دائرة العدسة */
+      const cull=2*Math.atan(Math.tan(lv/2)*Pip.R[pip]*1.12); aimVP=this.scene(cam,lv,aspect,q,sm,cull); Pip.end(); this.lensR=Pip.R[pip]*VH/2;
+      gl.uniformMatrix4fv(U.uVP,false,vp);
+    }
+    if(Match.mode==='conquest') Conquest.markers(vp);
+    Marks.update(aimVP,cam,dt||0.016);
+    Pad.marker(vp);
+    HUD.nametags(aimVP,cam);
+    if(pip) Pip.housing(pip,aspect);
+    else if(hands){ gl.clear(gl.DEPTH_BUFFER_BIT); ViewModel.render(aspect); }
+  },
+  /* كل ما في العالم بكاميرا واحدة وزاوية رؤية معيّنة؛ يعيد مصفوفة الإسقاط */
+  /* أثناء رسم العدسة: هل الجسم (بنصف قطر r) داخل مخروط الرؤية؟ */
+  cone:null,
+  seen(x,y,z,r){ const c=this.cone; if(!c) return true; const dx=x-c.x, dy=y-c.y, dz=z-c.z, d=Math.hypot(dx,dy,dz); return d<r*2||(dx*c.f[0]+dy*c.f[1]+dz*c.f[2])/d>Math.cos(Math.min(3,c.half+Math.asin(Math.min(1,r/d)))); },
+  scene(cam,vfov,aspect,q,sm,cull){
+    const sun=World.sun, W=Atmos.look(), fog=W.fog;
+    const f=forward(cam.yaw,cam.pitch);
+    this.cone=cull?{x:cam.x,y:cam.y,z:cam.z,f,half:cull/2}:null;
+    const r=[Math.cos(cam.yaw),0,-Math.sin(cam.yaw)];
     const u=[r[1]*f[2]-r[2]*f[1], r[2]*f[0]-r[0]*f[2], r[0]*f[1]-r[1]*f[0]];
     gl.disable(gl.DEPTH_TEST); gl.useProgram(skyProg);
     for(const i of [1,2,3]) gl.disableVertexAttribArray(i);
     gl.bindBuffer(gl.ARRAY_BUFFER,skyBuf); gl.enableVertexAttribArray(skyP); gl.vertexAttribPointer(skyP,2,gl.FLOAT,false,0,0);
     const tn=Math.tan(vfov/2);
-    gl.uniform3fv(SU.uF,f); gl.uniform3fv(SU.uR,r); gl.uniform3fv(SU.uU,u); gl.uniform3fv(SU.uSun,sun); gl.uniform3fv(SU.uFog,fog); gl.uniform2f(SU.uT,tn*aspect,tn); gl.uniform1f(SU.uClouds,q.clouds); gl.uniform1f(SU.uTime,this.time);
+    gl.uniform3fv(SU.uF,f); gl.uniform3fv(SU.uR,r); gl.uniform3fv(SU.uU,u); gl.uniform3fv(SU.uSun,sun); gl.uniform3fv(SU.uFog,fog); gl.uniform2f(SU.uT,tn*aspect,tn); gl.uniform1f(SU.uClouds,q.clouds); gl.uniform1f(SU.uTime,this.time); gl.uniform1f(SU.uOver,W.over);
     gl.drawArrays(gl.TRIANGLES,0,3);
     gl.useProgram(prog); for(const a of Object.values(A)) gl.enableVertexAttribArray(a); gl.enable(gl.DEPTH_TEST);
     const view=M.chain(M.rz(-cam.roll),M.rx(-cam.pitch),M.ry(-cam.yaw),M.t(-cam.x,-cam.y,-cam.z)), vp=M.mul(M.persp(vfov,aspect,0.12,900),view);
     gl.uniformMatrix4fv(U.uVP,false,vp);
-    gl.uniform3f(U.uEye,cam.x,cam.y,cam.z); gl.uniform3fv(U.uSun,sun); gl.uniform3fv(U.uFog,fog); gl.uniform1f(U.uFogD,q.fog*World.fogK);
-    gl.uniform1f(U.uRefl,q.refl||Settings.d.models!=='low'?1:0); gl.uniform1f(U.uShadow,Settings.d.shadows?0.78:0); gl.uniform1f(U.uHalf,World.HALF);
+    gl.uniform3f(U.uEye,cam.x,cam.y,cam.z); gl.uniform3fv(U.uSun,sun); gl.uniform3fv(U.uFog,fog); gl.uniform1f(U.uFogD,q.fog*World.fogK*W.fogK);
+    gl.uniform3fv(U.uSunC,W.sun); gl.uniform3fv(U.uAmb,W.amb); gl.uniform1f(U.uWet,W.wet);
+    gl.uniform1f(U.uRefl,q.refl||Settings.d.models!=='low'?1:0); gl.uniform1f(U.uShadow,Settings.d.shadows?(W.over>0.5?0.45:0.84):0); gl.uniform1f(U.uHalf,World.HALF);
     gl.uniform1f(U.uSmapOn,sm&&sm.ok?1:0); gl.uniform1f(U.uNB,0.14);
     if(sm&&sm.ok){ gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D,sm.tex); gl.activeTexture(gl.TEXTURE0); gl.uniformMatrix4fv(U.uL,false,sm.m); gl.uniform1f(U.uTexel,1/sm.size); }
-    World.render(vp,cam,Settings.d.models==='high'?Math.max(q.detail,60):q.detail,q.view);
+    World.render(cull?M.mul(M.persp(cull,1,0.12,900),view):vp,cam,Settings.d.models==='high'?Math.max(q.detail,60):q.detail,q.view);
     Vehicles.render(cam);
     if(Match.mode!=='demo') Pad.render();
     if(Match.mode==='conquest') Conquest.render(cam);
     if(Settings.d.shadows){ blend(true); for(const a of Match.bots) if(a.alive&&Math.hypot(a.x-cam.x,a.z-cam.z)<60) Soldiers.shadowAt(a.x,a.y,a.z); blend(false); }
     if(Match.mode==='training') Targets.render();
     const reach=World.view*q.view, fx=-Math.sin(cam.yaw), fz=-Math.cos(cam.yaw);
-    for(const b of Match.bots){ const dx=b.x-cam.x, dz=b.z-cam.z, d=Math.hypot(dx,dz); if(d>reach||(d>12&&dx*fx+dz*fz<d*0.25)) continue; b.render(); }
-    if(this.extra) this.extra();
+    for(const b of Match.bots){ const dx=b.x-cam.x, dz=b.z-cam.z, d=Math.hypot(dx,dz); if(d>reach||(d>12&&dx*fx+dz*fz<d*0.25)||!this.seen(b.x,b.y+1,b.z,1.5)) continue; b.render(); }
     FX.render();
     Vehicles.renderTrails();
     Trails.render(cam);
-    if(Match.mode==='conquest') Conquest.markers(vp);
-    Marks.update(vp,cam,dt||0.016);
-    Pad.marker(vp);
-    HUD.nametags(vp,cam);
-    if(this.state!=='menu'&&this.state!=='results'&&Match.mode!=='demo'&&Player.alive&&!Player.vehicle&&!this.shot){ gl.clear(gl.DEPTH_BUFFER_BIT); ViewModel.render(aspect); }
+    Atmos.render(vp,cam,vfov,this.time);
+    if(this.extra) this.extra();
+    this.cone=null;
+    return vp;
   },
   renderPreview(aspect){
     const P=UI.preview, w=WEAPONS[P.id];
     useQuality(this.quality().q); for(const a of Object.values(A)) gl.enableVertexAttribArray(a); gl.enable(gl.DEPTH_TEST);
     gl.uniformMatrix4fv(U.uVP,false,M.persp(0.85,aspect,0.05,20));
-    gl.uniform3f(U.uEye,0,0,0); gl.uniform1f(U.uFogD,0); gl.uniform3f(U.uSun,0.4,0.7,0.6); gl.uniform1f(U.uRefl,1); gl.uniform1f(U.uShadow,0); gl.uniform1f(U.uSmapOn,0);
+    gl.uniform3f(U.uEye,0,0,0); gl.uniform1f(U.uFogD,0); gl.uniform3f(U.uSunC,1.22,1,0.7); gl.uniform3f(U.uAmb,1,1,1); gl.uniform1f(U.uWet,0); gl.uniform3f(U.uSun,0.4,0.7,0.6); gl.uniform1f(U.uRefl,1); gl.uniform1f(U.uShadow,0); gl.uniform1f(U.uSmapOn,0);
     const center=w.kind==='grenade'?0:(-w.muzzle-0.25)/2;
     /* نزيح المجسم لمنتصف المساحة الظاهرة يسار قائمة الاختيار */
     const shift=-Math.tan(0.425)*aspect*Math.min(0.44,340/VW)*P.dist*(w.kind==='grenade'?0.45:1);
@@ -77,7 +103,7 @@ const Game={
   },
   step(dt){
     this.time+=dt;
-    Sound.update(dt); Boom.update(dt);
+    Sound.update(dt); Boom.update(dt); Atmos.update();
     Net.update(dt);
     /* في الأونلاين المباراة لا تتوقف عند فتح القائمة */
     if(this.state==='pause'&&Match.mode!=='online') return;

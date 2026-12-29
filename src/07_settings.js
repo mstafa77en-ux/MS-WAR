@@ -13,7 +13,7 @@ const Settings={
 };
 const Profile={
   d:null,
-  load(){ this.d=Object.assign({name:'لاعب',xp:0,loadout:['ak','shotgun','rpg'],skin:'steel',fx:'std',wins:0,kills:0,size:4,limit:25,minutes:5,map:'city',mode:'tdm',tanks:6,jets:6,att:{},csize:6,target:300},Store.get('profile')||{});
+  load(){ this.d=Object.assign({name:'لاعب',xp:0,loadout:['ak','shotgun','rpg'],skin:'steel',fx:'std',wins:0,kills:0,size:4,limit:25,minutes:5,map:'city',weather:'clear',mode:'tdm',tanks:6,jets:6,att:{},csize:6,target:300},Store.get('profile')||{});
     if(!this.d.v8){ this.d.v8=1; this.d.size=8; }
     if(!this.d.players) this.d.players=Math.min(20,Math.max(2,this.d.size*2||16));
     this.d.loadout=this.d.loadout.filter(id=>WEAPONS[id]); if(this.d.loadout.length!==3) this.d.loadout=DEFAULT_LOADOUT.slice(); if(this.d.arsenal!==2){ this.d.arsenal=2; this.d.skin='steel'; } },
@@ -23,14 +23,14 @@ const Profile={
 };
 const STR={
   zoomfx:['تأثير التكبير','Zoom effect'], healing:['جارٍ العلاج','Healing'], healCancel:['اضغط إطلاق للإلغاء','Fire to cancel'],
-  play:['العب (ضد بوتات)','Play (vs bots)'], quickm:['مباراة عشوائية','Quick match'], rooms:['غرف أونلاين','Online rooms'], mode:['الطور','Mode'], players:['عدد اللاعبين','Players'], tanksN:['دبابات كل فريق','Tanks per team'], jetsN:['طائرات كل فريق','Jets per team'], snow:['الثلج','Snow'], modeTdm:['مواجهة','Deathmatch'], modeConq:['احتلال','Conquest'],
+  play:['العب (ضد بوتات)','Play (vs bots)'], quickm:['مباراة عشوائية','Quick match'], rooms:['غرف أونلاين','Online rooms'], mode:['الطور','Mode'], players:['عدد اللاعبين','Players'], tanksN:['دبابات كل فريق','Tanks per team'], jetsN:['طائرات كل فريق','Jets per team'], snow:['الثلج','Snow'], weather:['الجو','Weather'], wclear:['صافي','Clear'], wrain:['مطر','Rain'], modeTdm:['مواجهة','Deathmatch'], modeConq:['احتلال','Conquest'],
   loadingMap:['جارٍ تحميل الخريطة…','Loading map…'], searching:['ندوّر على غرفة…','Finding a room…'], autoStart:['تبدأ تلقائياً خلال ثوانٍ','Starts automatically in a few seconds'], onlineNote:['الأونلاين: طور المواجهة فقط. الإعدادات (الخريطة والعدد والمركبات) من القائمة الرئيسية.','Online: deathmatch only. Map, players and vehicles come from the main menu.'],
   scope:['المنظار (ركّب أو شيل)','Scope (attach or remove)'], noScope:['بدون — الأصلي','None — factory'], scOn:['مركّب:','Attached:'], noScopes:['القنبلة اليدوية ما تقبل منظار','Grenades take no scope'],
   quick:['لعب سريع','Quick play'], training:['تدريب','Training'], loadout:['التجهيزات','Loadout'], settings:['الإعدادات','Settings'],
   teamTitle:['اختر فريقك','Choose your team'], red:['الفريق الأحمر','Red team'], blue:['الفريق الأزرق','Blue team'], auto:['تلقائي','Auto'],
   tdm:['مواجهة الفرق ضد بوتات (بدون إنترنت)','Team deathmatch vs bots (offline)'], size:['لاعبو كل فريق','Players per team'], limit:['هدف النقاط','Score limit'], minutes:['الدقائق','Minutes'],
   back:['رجوع','Back'], level:['المستوى','Level'], name:['اسم اللاعب','Player name'],
-  fire:['إطلاق','Fire'], jump:['قفز','Jump'], run:['ركض','Run'], reload:['تعبئة','Reload'], swap:['تبديل','Swap'], aim:['منظار','Aim'], use:['تفاعل','Use'],
+  fire:['إطلاق','Fire'], jump:['قفز','Jump'], climb:['تسلق','Climb'], run:['ركض','Run'], reload:['تعبئة','Reload'], swap:['تبديل','Swap'], aim:['منظار','Aim'], use:['تفاعل','Use'],
   reloading:['تعبئة…','Reloading…'], paused:['إيقاف مؤقت','Paused'], resume:['متابعة','Resume'], exit:['خروج للقائمة','Main menu'], restart:['إعادة التحدي','Restart'],
   hits:['الإصابات','Hits'], acc:['الدقة','Accuracy'], time:['الوقت','Time'], best:['أفضل نتيجة','Best'], trainEnd:['انتهى التحدي','Challenge over'],
   respawn:['تعود خلال','Respawn in'], killedBy:['أقصاك','Eliminated by'], win:['انتصار','Victory'], lose:['خسارة','Defeat'], draw:['تعادل','Draw'],

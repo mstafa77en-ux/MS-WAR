@@ -13,7 +13,10 @@ const HUD={
   mode(){ const m=Match.mode; $('board').hidden=m!=='tdm'&&m!=='online'&&m!=='conquest'; $('zones').hidden=$('zmarks').hidden=m!=='conquest'; $('capbox').hidden=true; $('cnote').style.opacity=0; $('feed').classList.toggle('low',m==='conquest'); $('counts').hidden=m==='training'; $('train').hidden=m!=='training'; $('hp').hidden=false; this.cache={}; this.ammo(); },
   /* رسم المنظار حسب السلاح، ومسافة الهدف الحقيقية تحت المنتصف */
   sight(kind,dt){
-    const el=$('scope'); if(el.dataset.k!==kind){ el.dataset.k=kind; el.innerHTML=`<svg viewBox="-100 -100 200 200"><defs><clipPath id="lensclip"><circle r="96"/></clipPath></defs><circle r="96" fill="rgba(120,170,220,.05)"/><g clip-path="url(#lensclip)">${SIGHTS[kind]}</g><circle r="97" fill="none" stroke="#0b0f17" stroke-width="4" opacity=".9"/><circle r="94.4" fill="none" stroke="#9fd0ff" stroke-width=".7" opacity=".55"/></svg><b></b>`; this.rangeT=0; }
+    const el=$('scope'), pip=Game.lensR>0, key=kind+(pip?'@'+Math.round(Game.lensR):''); if(el.dataset.k!==key){ el.dataset.k=key; el.classList.toggle('pip',pip);
+      /* داخل العدسة ثلاثية الأبعاد: علامة التصويب فقط، بلا غشاوة ولا إطار مرسوم */
+      if(pip){ el.style.setProperty('--lens',(Game.lensR*2*200/194).toFixed(0)+'px'); el.innerHTML=`<svg viewBox="-100 -100 200 200"><defs><clipPath id="lensclip"><circle r="96"/></clipPath></defs><g clip-path="url(#lensclip)">${SIGHTS[kind].replace(/<rect[^>]*>/g,'').replace(/<circle r="78"[^>]*>/,'')}<circle r="93" fill="none" stroke="#000" stroke-width="9" opacity=".32"/></g></svg><b></b>`; }
+      else el.innerHTML=`<svg viewBox="-100 -100 200 200"><defs><clipPath id="lensclip"><circle r="96"/></clipPath></defs><circle r="96" fill="rgba(120,170,220,.05)"/><g clip-path="url(#lensclip)">${SIGHTS[kind]}</g><circle r="97" fill="none" stroke="#0b0f17" stroke-width="4" opacity=".9"/><circle r="94.4" fill="none" stroke="#9fd0ff" stroke-width=".7" opacity=".55"/></svg><b></b>`; this.rangeT=0; }
     if(!['pgo','ring','arc','x4','x6','x8'].includes(kind)||(this.rangeT-=dt)>0) return;
     this.rangeT=0.2; const c=Player.camera(), hit=Combat.ray([c.x,c.y,c.z],forward(Player.yaw,Player.pitch),['x4','x6','x8'].includes(kind)?500:150,Player);
     el.lastChild.textContent=hit?Math.round(hit.t)+' m':'--- m';
@@ -23,13 +26,14 @@ const HUD={
     this.spread=approach(this.spread,Player.moving*(Player.running?8:3)+Weapons.cfg.spread*180,10,dt); this.hitT=Math.max(0,this.hitT-dt); this.dmgT=Math.max(0,this.dmgT-dt);
     $('cross').style.setProperty('--gap',this.spread.toFixed(1)+'px'); $('hit').style.opacity=this.hitT>0?1:0;
     const sk=Optics.sight(Weapons.cfg), scoped=Optics.zoomOn()&&!!sk&&Player.aim>0.85&&Player.alive;
-    this.healRing(); $('scope').hidden=!scoped; $('cross').hidden=scoped||!Player.alive;
+    const lens=Pip.key(); this.healRing(); $('scope').hidden=!scoped||(!!lens&&!Game.lensR); $('cross').hidden=scoped||!Player.alive;
     if(scoped) this.sight(sk,dt);
     $('hurt').style.opacity=clamp(this.dmgT+(100-Player.hp)/140,0,0.9).toFixed(2);
     const by=this.dmgFrom;
     if(this.dmgT>0&&by&&by!==Player){ const a=Math.atan2(by.x-Player.x,-(by.z-Player.z))+Player.yaw; $('dir').style.transform=`rotate(${a}rad)`; $('dir').style.opacity=1; } else $('dir').style.opacity=0;
     const v=Player.vehicle, pc=v?v.hp/v.max*100:Player.hp;
     this.set('hpv',String(Math.ceil(Math.max(0,v?v.hp:Player.hp)))); $('hpbar').style.width=Math.max(0,pc)+'%';
+    { const b=$('jump'), k=Player.canClimb, label=t(k?'climb':'jump'); if(b.textContent!==label) b.textContent=label; }
     this.set('heal',`${t('heal')} ×${Player.bandages}`); $('heal').classList.toggle('dim',Player.bandages<=0||Player.hp>=100);
     if(v) this.set('vrocket',`${t('vrocket')}<small>${v.rockets}</small>`);
     this.set('counts',`${t('myk')} <b>${Player.kills}</b> &nbsp; ${t('myv')} <b>${Player.vehicleKills}</b>`);
@@ -46,6 +50,7 @@ const HUD={
     const put=(x,y,z,html,color)=>{ const cw=vp[3]*x+vp[7]*y+vp[11]*z+vp[15]; if(cw<0.5) return;
       const sx=((vp[0]*x+vp[4]*y+vp[8]*z+vp[12])/cw*0.5+0.5)*VW, sy=(0.5-(vp[1]*x+vp[5]*y+vp[9]*z+vp[13])/cw*0.5)*VH;
       if(sx<0||sx>VW||sy<0||sy>VH) return;
+      if(Game.lensR&&Math.hypot(sx-VW/2,sy-VH/2)>Game.lensR*0.95) return; /* خارج العدسة */
       let el=this.tags[n]; if(!el){ el=this.tags[n]=document.createElement('div'); el.className='tag'; $('tags').appendChild(el); }
       el.hidden=false; if(el.html!==html){ el.html=html; el.innerHTML=html; } el.style.color=color; el.style.transform=`translate(${sx}px,${sy}px) translate(-50%,-100%)`; n++; };
     if(Match.mode!=='demo'&&Game.state!=='results'){
@@ -222,7 +227,7 @@ const UI={
     $('pname').addEventListener('change',e=>{ Profile.d.name=e.target.value.trim().slice(0,14)||'لاعب'; e.target.value=Profile.d.name; Profile.save(); });
     $('msetup').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b||this.busy) return; Sound.init(); Sound.play('uiClick'); const d=Profile.d;
       if(b.dataset.step){ const k=b.dataset.step, up=+b.dataset.d; d[k]=k==='players'?clamp(d.players+up*2,2,20):clamp(d[k]+up,0,6); }
-      else { const k=b.dataset.cfg, v=k==='map'||k==='mode'?b.dataset.v:+b.dataset.v; const changed=d[k]!==v; d[k]=v; if(k==='map'&&changed) this.withMap(v,()=>Match.demo()); }
+      else { const k=b.dataset.cfg, v=k==='map'||k==='mode'||k==='weather'?b.dataset.v:+b.dataset.v; const changed=d[k]!==v; d[k]=v; if(k==='map'&&changed) this.withMap(v,()=>Match.demo()); }
       Profile.save(); this.fillSetup(); });
     $('loadout').addEventListener('click',e=>{
       const b=e.target.closest('button.opt'); if(!b) return; Sound.init(); Sound.play('uiClick'); const d=b.dataset;
@@ -263,7 +268,7 @@ const UI={
   fillSetup(){ const d=Profile.d, conq=d.mode==='conquest';
     const chips=(label,key,list,name)=>`<div class="mrow"><span>${t(label)}</span><div>${list.map(v=>`<button class="opt${d[key]===v?' on':''}" data-cfg="${key}" data-v="${v}">${name?name(v):v}</button>`).join('')}</div></div>`;
     const step=(label,key)=>`<div class="mrow"><span>${t(label)}</span><div dir="ltr"><button class="opt" data-step="${key}" data-d="-1">−</button><b>${d[key]}</b><button class="opt" data-step="${key}" data-d="1">+</button></div></div>`;
-    $('msetup').innerHTML=chips('map','map',['city','desert','snow'],t)+chips('mode','mode',['tdm','conquest'],v=>t(v==='tdm'?'modeTdm':'modeConq'))+step('players','players')+
+    $('msetup').innerHTML=chips('map','map',['city','desert','snow'],t)+(d.map==='city'?chips('weather','weather',['clear','rain'],v=>t('w'+v)):'')+chips('mode','mode',['tdm','conquest'],v=>t(v==='tdm'?'modeTdm':'modeConq'))+step('players','players')+
       (conq?chips('target','target',[150,300,500]):chips('limit','limit',[15,25,40,60])+chips('minutes','minutes',[3,5,8,12]))+step('tanksN','tanks')+step('jetsN','jets'); },
   /* تحميل الخريطة المختارة (مع رسالة، لأن البناء يأخذ لحظات) */
   withMap(name,fn){

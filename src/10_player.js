@@ -4,7 +4,7 @@ const Player={
   vehicle:null, bandages:3, healT:0, vehicleKills:0, name:'', team:'red', hp:100, alive:true, kills:0, deaths:0, score:0, protect:0, respawn:0, hurtT:9, isPlayer:true,
   x:-2, y:0, z:20, vx:0, vy:0, vz:0, yaw:0, pitch:0, ground:true, moving:0, running:false, aim:0,
   stance:'stand', prevStance:'stand', aimY:1.2, bob:0, land:0, landV:0, stepOff:0, shake:0, half:0.36, height:1.75, eye:1.6,
-  place(x,z,yaw){ this.vehicle=null; Object.assign(this,{x,y:World.height(x,z)+0.001,z,yaw,pitch:0,vx:0,vy:0,vz:0,ground:true,land:0,landV:0,stepOff:0,shake:0,aim:0,hp:100,alive:true,hurtT:9,healT:0}); Stance.reset(); },
+  place(x,z,yaw){ this.vehicle=null; Object.assign(this,{x,y:World.height(x,z)+0.001,z,yaw,pitch:0,vx:0,vy:0,vz:0,ground:true,land:0,landV:0,stepOff:0,shake:0,aim:0,hp:100,alive:true,hurtT:9,healT:0,climb:null,canClimb:false}); Stance.reset(); },
   free(x,y,z){ const h=this.half; return !World.hitsBox(x-h,y,z-h,x+h,y+this.height,z+h); },
   moveAxis(k,d){
     if(!d) return;
@@ -19,7 +19,12 @@ const Player={
   update(dt){
     this.protect=Math.max(0,this.protect-dt); this.hurtT+=dt;
     /* لا تعافي تلقائي: العلاج بالضمادات فقط */
-    if(this.vehicle){ this.healT=0; this.lastLook=[Input.lookX,Input.lookY]; this.aim=0; this.shake=approach(this.shake,0,12,dt); this.running=false; this.moving=0; Input.jump=Input.heal=Input.use=false; return; }
+    if(this.vehicle){ this.climb=null; this.canClimb=false; this.healT=0; this.lastLook=[Input.lookX,Input.lookY]; this.aim=0; this.shake=approach(this.shake,0,12,dt); this.running=false; this.moving=0; Input.jump=Input.heal=Input.use=false; return; }
+    if(this.climb){ /* أثناء التسلق: النظر فقط، والسلاح على جنب */
+      if(!this.alive) this.climb=null;
+      else { const s=CONFIG.lookSpeed; this.yaw-=Input.lookX*s*Settings.d.sensX; this.pitch=clamp(this.pitch-Input.lookY*s*Settings.d.sensY,-1.45,1.45); this.lastLook=[Input.lookX,Input.lookY]; Input.lookX=Input.lookY=0;
+        Input.jump=Input.heal=Input.use=false; this.aim=0; this.moving=0; this.canClimb=false; Climb.step(this,dt);
+        this.landV+=(-this.land*160-this.landV*18)*dt; this.land=clamp(this.land+this.landV*dt,-0.35,0.15); this.stepOff=approach(this.stepOff,0,14,dt); this.shake=approach(this.shake,0,12,dt); return; } }
     if(Input.heal){ Input.heal=false; this.heal(); }
     if(this.healT>0) this.healStep(dt);
     /* القفز وأنت منخفض يوقّفك أولاً */
@@ -42,6 +47,13 @@ const Player={
       if(h>this.y&&run>1e-4&&(h-ph)/run>1.25){ this.x=px; this.z=pz; h=ph; }
       if(h>this.y){ this.y=h+0.001; if(!this.ground){ this.ground=true; this.vy=0; } }
       else if(this.ground&&this.vy<=0&&this.y-h<0.6&&this.y-ph<0.05&&this.free(this.x,h+0.001,this.z)) this.y=h+0.001; }
+    /* أمام حاجز: القفز يصير تسلقاً */
+    const ledge=this.alive?Climb.find(this):null; this.canClimb=!!ledge;
+    if(Input.jump&&ledge){ Input.jump=false; Climb.start(this,ledge); return; }
+    /* مشى من فوق حاجز أو سطح واطي: ينزل بحركة بدل السقوط المفاجئ */
+    if(this.ground&&this.vy<=0&&this.alive&&this.stance==='stand'&&this.y>0.6&&!World.hitsBox(this.x-this.half,this.y-0.08,this.z-this.half,this.x+this.half,this.y,this.z+this.half)){
+      const low=Climb.floor(this), drop=this.y-low;
+      if(drop>=0.7&&drop<=2.6&&this.free(this.x,low+0.002,this.z)){ Climb.start(this,{x:this.x,y:low+0.001,z:this.z}); return; } }
     if(Input.jump&&this.ground&&this.alive){ this.vy=CONFIG.jumpSpeed; this.ground=false; Sound.play('jump'); this.landV+=0.5; }
     this.vy-=CONFIG.gravity*dt;
     const ny=this.y+this.vy*dt, h=this.half;
@@ -79,9 +91,10 @@ const Player={
     if(this.vehicle) return Vehicles.camera(this.vehicle);
     const bobY=Math.abs(Math.sin(this.bob))*(this.running?0.085:0.05)*this.moving*(1-this.aim*0.8);
     const sh=this.shake, dead=this.alive?0:clamp((4-this.respawn)/0.5,0,1);
+    const c=this.climb, ck=c?clamp(c.t/c.dur,0,1):0, dip=c?Math.sin(ck*Math.PI):0, lean=c?Math.sin(ck*Math.PI*2)*(c.up?0.055:0.03):0;
     return { x:this.x, y:this.y+this.eye+bobY+this.land*0.6+this.stepOff-dead*1.25, z:this.z,
-      yaw:this.yaw+(Math.random()-0.5)*sh, pitch:this.pitch+(Math.random()-0.5)*sh+sh*0.4,
-      roll:Math.sin(this.bob)*(this.running?0.012:0.005)*this.moving+dead*0.5 };
+      yaw:this.yaw+(Math.random()-0.5)*sh, pitch:this.pitch+(Math.random()-0.5)*sh+sh*0.4-dip*(c&&c.up?0.2:0.14),
+      roll:Math.sin(this.bob)*(this.running?0.012:0.005)*this.moving+dead*0.5+lean };
   }
 };
 const forward=(yaw,pitch)=>[-Math.sin(yaw)*Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw)*Math.cos(pitch)];

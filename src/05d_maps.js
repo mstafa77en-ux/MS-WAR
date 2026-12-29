@@ -6,7 +6,7 @@ Object.assign(World,{
   dispose(){
     for(const c of this.chunks) if(c.mesh) gl.deleteBuffer(c.mesh.b);
     if(this.lightmap) gl.deleteTexture(this.lightmap); if(this.smap) gl.deleteTexture(this.smap.tex);
-    this.lightmap=this.smap=null; this.colliders=[]; this.chunks=[]; this.boxes=[]; this.surfaces=[]; this.targets=[]; this.dynamic=[]; this.stations=[]; this.ruins=[]; this.grid=this.nav=null; this.terr=null; this.veh=null; this.zones=[]; this.fogK=1; this.loadedMap=null;
+    this.lightmap=this.smap=null; this.colliders=[]; this.chunks=[]; this.boxes=[]; this.surfaces=[]; this.targets=[]; this.dynamic=[]; this.stations=[]; this.burns=[]; this.ruins=[]; this.grid=this.nav=null; this.terr=null; this.veh=null; this.zones=[]; this.fogK=1; this.loadedMap=null;
   },
   load(name){
     if(!MAPS[name]) name='city';
@@ -154,6 +154,7 @@ Object.assign(World,{
     for(const q of this.zones) for(const [dx,dz] of [[-7,4],[7,-4],[2,9]]) if(clear(q.x+dx,q.z+dz,1.6)){ solid(q.x+dx,0,q.z+dz,2.6,1.05,0.8,[0.6,0.54,0.42],3); gd.box(q.x+dx,1.14,q.z+dz,2.4,0.18,0.9,snow,3); }
     for(let i=0;i<40;i++){ const p=place(3,0.2); if(!p) continue; const c=pick([[0.3,0.2,0.14],[0.2,0.22,0.24],[0.45,0.1,0.08]]); solid(p[0],0.25,p[2],3.6,0.65,1.8,c,8); g.box(p[0]-0.2,1.15,p[2],1.7,0.55,1.7,c.map(v=>v*0.7),8); gd.box(p[0]-0.2,1.47,p[2],1.8,0.1,1.8,snow,3); for(const a of [-1.2,1.2]) for(const b of [-0.95,0.95]) gd.cyl(p[0]+a,0.3,p[2]+b,0.33,0.22,[0.06,0.06,0.06],0,'z',7); }
     for(let x=-390;x<=390;x+=30){ if(flats.some(f=>Math.hypot(x-f[0],9-f[1])<20)) continue; solid(x,0,9,0.28,6.5,0.28,[0.36,0.26,0.16],5); gd.box(x,6.2,9,0.14,0.12,2,[0.32,0.22,0.14],5); }
+    this.snowWrecks(g,gd,(x,z)=>Math.min(...roads.map(q=>segD(x,z,q))));
     this.finish(g,gd);
     this.terrainMesh();
   },
