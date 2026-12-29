@@ -138,7 +138,10 @@ const Sound={
       case 'win': [523,659,784,1047].forEach((f,i)=>T('result',f,f,0.5,0.18,'triangle',i*0.16)); break;
       case 'lose': [392,349,311,233].forEach((f,i)=>T('result',f,f*0.96,0.55,0.18,'sawtooth',i*0.22)); break;
       case 'reload': T(W,300,200,0.06,0.12*v); H(W,2500,0.06,0.2*v,0.55); T(W,400,900,0.2,0.08*v,'triangle',0.9); H(W,4000,0.05,0.25*v,1.2); break;
-      case 'swap': H(W,2000,0.08,0.15*v); T(W,250,400,0.08,0.08*v,'triangle',0.2); break;
+      case 'swap': H('move',1200,0.22,0.14*v,0,'bandpass'); T('move',220,520,0.18,0.08*v,'sine'); break;
+      case 'equip': T('move',660,990,0.09,0.12*v,'triangle'); T('move',1320,1320,0.12,0.07*v,'sine',0.07); break;
+      case 'healStart': H('move',2600,0.16,0.14*v,0,'highpass'); T('move',420,520,0.2,0.08*v,'sine'); break;
+      case 'wrap': H('move',1800,0.2,0.12*v,0,'bandpass'); T('move',600,700,0.08,0.05*v,'sine',0.05); break;
       case 'jump': H('move',700,0.12,0.15*v); break;
       case 'land': H('move',350,0.18,0.4*v); break;
       case 'heal': T('move',500,1000,0.3,0.14,'sine'); break;

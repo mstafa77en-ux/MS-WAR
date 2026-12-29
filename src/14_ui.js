@@ -5,12 +5,15 @@ const HUD={
   ammo(){ const w=Weapons.cfg; this.cache.count=null; $('wname').textContent=w.n[Settings.d.lang==='en'?1:0]; this.set('count',Weapons.reloading?t('reloading'):Weapons.ammo[Weapons.slot]+' / '+w.mag); },
   hits(n){ $('hits').textContent=n; },
   marker(){ this.hitT=0.2; },
+  equip(){ const el=$('ammo'); el.classList.remove('equip'); void el.offsetWidth; el.classList.add('equip'); },
+  healRing(){ const el=$('healring'), k=Player.alive&&!Player.vehicle&&Player.healT>0?clamp(Player.healT/HEAL_TIME,0,1):0; el.hidden=!k; if(!k) return;
+    $('healarc').style.strokeDashoffset=(100*(1-k)).toFixed(1); this.set('healpct',Math.round(k*100)+'%'); this.set('healtxt',`${t('healing')}<small>${t('healCancel')}</small>`); },
   damage(by){ this.dmgT=0.7; this.dmgFrom=by; },
   feed(){ $('feed').innerHTML=Match.feed.map(f=>`<div><b style="color:${TEAMS[f.a.team].css}">${esc(f.a.name)}</b> ${f.head?'◎':'›'} <b style="color:${TEAMS[f.b.team].css}">${esc(f.b.name)}</b></div>`).join(''); },
   mode(){ const m=Match.mode; $('board').hidden=m!=='tdm'&&m!=='online'&&m!=='conquest'; $('zones').hidden=$('zmarks').hidden=m!=='conquest'; $('capbox').hidden=true; $('cnote').style.opacity=0; $('feed').classList.toggle('low',m==='conquest'); $('counts').hidden=m==='training'; $('train').hidden=m!=='training'; $('hp').hidden=false; this.cache={}; this.ammo(); },
   /* رسم المنظار حسب السلاح، ومسافة الهدف الحقيقية تحت المنتصف */
   sight(kind,dt){
-    const el=$('scope'); if(el.dataset.k!==kind){ el.dataset.k=kind; el.innerHTML=`<svg viewBox="-100 -100 200 200">${SIGHTS[kind]}</svg><b></b>`; this.rangeT=0; }
+    const el=$('scope'); if(el.dataset.k!==kind){ el.dataset.k=kind; el.innerHTML=`<svg viewBox="-100 -100 200 200"><defs><clipPath id="lensclip"><circle r="96"/></clipPath></defs><circle r="96" fill="rgba(120,170,220,.05)"/><g clip-path="url(#lensclip)">${SIGHTS[kind]}</g><circle r="97" fill="none" stroke="#0b0f17" stroke-width="4" opacity=".9"/><circle r="94.4" fill="none" stroke="#9fd0ff" stroke-width=".7" opacity=".55"/></svg><b></b>`; this.rangeT=0; }
     if(!['pgo','ring','arc','x4','x6','x8'].includes(kind)||(this.rangeT-=dt)>0) return;
     this.rangeT=0.2; const c=Player.camera(), hit=Combat.ray([c.x,c.y,c.z],forward(Player.yaw,Player.pitch),['x4','x6','x8'].includes(kind)?500:150,Player);
     el.lastChild.textContent=hit?Math.round(hit.t)+' m':'--- m';
@@ -19,7 +22,8 @@ const HUD={
   update(dt){
     this.spread=approach(this.spread,Player.moving*(Player.running?8:3)+Weapons.cfg.spread*180,10,dt); this.hitT=Math.max(0,this.hitT-dt); this.dmgT=Math.max(0,this.dmgT-dt);
     $('cross').style.setProperty('--gap',this.spread.toFixed(1)+'px'); $('hit').style.opacity=this.hitT>0?1:0;
-    const sk=Optics.sight(Weapons.cfg), scoped=!!sk&&Player.aim>0.85&&Player.alive; $('scope').hidden=!scoped; $('cross').hidden=scoped||!Player.alive;
+    const sk=Optics.sight(Weapons.cfg), scoped=Optics.zoomOn()&&!!sk&&Player.aim>0.85&&Player.alive;
+    this.healRing(); $('scope').hidden=!scoped; $('cross').hidden=scoped||!Player.alive;
     if(scoped) this.sight(sk,dt);
     $('hurt').style.opacity=clamp(this.dmgT+(100-Player.hp)/140,0,0.9).toFixed(2);
     const by=this.dmgFrom;
@@ -178,7 +182,7 @@ const UI={
       choice('shock',[[true,t('on')],[false,t('off')]])+choice('echo',[[true,t('on')],[false,t('off')]])+
       range('sensX',0.3,2.5,0.05)+range('sensY',0.3,2.5,0.05)+choice('vibrate',[[true,t('on')],[false,t('off')]])+
       choice('quality',[['low',t('low')],['medium',t('medium')],['high',t('high')]])+choice('models',[['low',t('low')],['medium',t('medium')],['high',t('high')]])+choice('shadows',[[true,t('on')],[false,t('off')]])+
-      choice('fps',[[30,'30'],[45,'45'],[60,'60']])+choice('effects',[['full',t('full')],['lite',t('lite')],['off',t('fxOff')]])+
+      choice('fps',[[30,'30'],[45,'45'],[60,'60']])+choice('zoomfx',[['on',t('on')],['off',t('off')]])+choice('effects',[['full',t('full')],['lite',t('lite')],['off',t('fxOff')]])+
       range('btnScale',0.7,1.4,0.05)+range('btnAlpha',0.25,1,0.05)+choice('lang',[['ar','العربية'],['en','English']])+
       `<div class="row"><b>${t('clips')}</b></div>`+Object.values(WEAPONS).map(w=>`<div class="row clip"><span>${w.num}. ${w.n[s.lang==='en'?1:0]}<small>${Clips.source[w.id]?'✓ '+esc(Clips.source[w.id]==='built'?w.num+'.*':Clips.source[w.id]):t('missing')}</small></span><div><button class="opt" data-pick="${w.id}">${t('pick')}</button>${Clips.source[w.id]?`<button class="opt" data-unclip="${w.id}">${t('remove')}</button>`:''}</div></div>`).join('')+
       (Account.d?`<div class="row"><span>${t('recovery')}</span><b class="sel" dir="ltr">${Account.d.token.match(/.{4}/g).join('-')}</b></div><div class="row"><small>${t('recoveryHint')}</small></div>`:'')+

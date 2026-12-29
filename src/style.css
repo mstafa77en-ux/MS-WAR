@@ -35,13 +35,9 @@ button{font-family:var(--font);color:var(--ink);cursor:pointer}
 #dir{position:absolute;left:50%;top:50%;width:0;height:0;opacity:0;pointer-events:none}
 #dir::after{content:"";position:absolute;left:-16px;top:-78px;border:16px solid transparent;border-top:0;border-bottom:18px solid var(--red)}
 #scope{position:absolute;inset:0;pointer-events:none}
-#scope[data-k=acog]{background:radial-gradient(circle at center,transparent 0 calc(var(--vh,100vh)*.4),#05070c calc(var(--vh,100vh)*.405))}
-#scope[data-k=pgo]{background:radial-gradient(circle at center,rgba(40,90,40,.12) 0 calc(var(--vh,100vh)*.43),#05070c calc(var(--vh,100vh)*.435))}
-#scope[data-k=x3]{background:radial-gradient(circle at center,transparent 0 calc(var(--vh,100vh)*.42),#05070c calc(var(--vh,100vh)*.425))}
-#scope[data-k=x4]{background:radial-gradient(circle at center,transparent 0 calc(var(--vh,100vh)*.4),#05070c calc(var(--vh,100vh)*.405))}
-#scope[data-k=x6]{background:radial-gradient(circle at center,transparent 0 calc(var(--vh,100vh)*.4),#05070c calc(var(--vh,100vh)*.405))}
-#scope[data-k=x8]{background:radial-gradient(circle at center,rgba(20,40,60,.06) 0 calc(var(--vh,100vh)*.42),#000 calc(var(--vh,100vh)*.425))}
-#scope svg{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:calc(var(--vh,100vh)*.8);height:calc(var(--vh,100vh)*.8);overflow:hidden;filter:drop-shadow(0 0 1px #000)}
+/* عدسة التكبير: دائرة أنيقة وتعتيم خفيف خارجها، بدون حجب الواجهة */
+#scope{background:radial-gradient(circle at center,transparent 0 calc(var(--vh,100vh)*.31),rgba(4,8,16,.3) calc(var(--vh,100vh)*.52))}
+#scope svg{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:calc(var(--vh,100vh)*.62);height:calc(var(--vh,100vh)*.62);overflow:visible;filter:drop-shadow(0 0 1px #000)}
 #scope b{position:absolute;left:calc(50% + 34px);top:calc(50% - 30px);font-size:13px;color:#fff;text-shadow:0 0 3px #000,0 1px 2px #000;direction:ltr}
 .chip{position:absolute;background:var(--panel);border-radius:8px;padding:4px 10px;font-weight:700;font-size:13px;pointer-events:none;white-space:nowrap}
 #board{left:50%;top:8px;transform:translateX(-50%);display:flex;gap:14px;align-items:center;font-size:20px;direction:ltr}
@@ -211,3 +207,14 @@ th,td{padding:4px 12px;border-bottom:1px solid #ffffff22} tr.me{background:rgba(
 .navg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 #maploading{position:absolute;inset:0;z-index:9;display:flex;align-items:center;justify-content:center;background:rgba(5,9,18,.88);font-size:20px;font-weight:700}
 #scopes{display:flex;flex-wrap:wrap;gap:5px} #scopes .opt{font-size:13px;min-width:56px} #scopes small{font-size:10px;opacity:.75}
+
+/* مؤشر العلاج */
+#healring{position:absolute;left:50%;top:14%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:4px;pointer-events:none;color:#eafff3;font-size:13px;text-shadow:0 1px 3px #000;text-align:center}
+#healring[hidden]{display:none}
+#healring div{position:relative;width:54px;height:54px} #healring svg{width:100%;height:100%;transform:rotate(-90deg)}
+#healring circle{fill:none;stroke-width:4} #healring .bg{fill:#06140dbb;stroke:#ffffff33} #healarc{stroke:#3dff98;stroke-dasharray:100;stroke-linecap:round}
+#healring b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:12px}
+#healring small{display:block;font-size:10px;opacity:.75}
+/* بطاقة التجهيز */
+#ammo.equip{animation:equip .5s ease-out}
+@keyframes equip{0%{transform:translateX(-50%) translateY(14px) scale(.9);filter:brightness(2.2)}60%{transform:translateX(-50%) translateY(-3px) scale(1.06)}100%{transform:translateX(-50%)}}

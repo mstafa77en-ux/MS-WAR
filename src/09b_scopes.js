@@ -13,18 +13,20 @@ const Optics={
   /* المنظار المركّب على هذا السلاح أو null (منظار المصنع) */
   of(id){ const a=Profile.d.att||{}, k=a[id]===undefined&&id==='sniper'?'x8':a[id]; return (COMPAT[id]||[]).includes(k)?k:null; },
   set(id,k){ Profile.d.att=Profile.d.att||{}; Profile.d.att[id]=k||''; Profile.save(); },
-  zoom(w){ const k=this.of(w.id); return k?SCOPES[k].z:w.zoom; },
+  zoomOn(){ return Settings.d.zoomfx!=='off'; },
+  zoom(w){ if(!this.zoomOn()) return 1.12; const k=this.of(w.id); return k?SCOPES[k].z:w.zoom; },
   sight(w){ return this.of(w.id)||w.scope; },
   /* موضع التركيب فوق كل سلاح [x,y,z] */
   MOUNT:{ ak:[0,0.128,-0.1], shotgun:[0,0.112,-0.08], rpg:[-0.045,0.135,-0.2], at4:[0,0.175,-0.18], minigun:[0,0.205,-0.17], sniper:[0,0.135,-0.12] },
   meshes:{},
   mesh(k){
     if(this.meshes[k]) return this.meshes[k];
-    const g=new Geo(), black=[0.06,0.06,0.07], body=[0.14,0.15,0.17], tan=[0.45,0.38,0.25], glass=[0.2,0.45,0.75], red=[1,0.2,0.15], green=[0.3,1,0.45];
-    const B=(x,y,z,a,b,c,col,m=8)=>g.box(x,y,z,a,b,c,col,m);
-    const L=(y,prof,col,m=8,x=0,seg=14)=>g.lathe(x,y,0,prof,col,m,seg);
-    const mount=(z0,z1,y)=>{ for(const z of [z0,z1]){ B(0,y-0.028,z,0.022,0.03,0.022,black); B(0,y-0.045,z,0.044,0.012,0.03,body); } };
-    const turret=(y,z,r=0.014)=>{ g.cyl(0,y+0.036,z,r,0.026,black,8,'y',10); g.cyl(0.036,y,z,r,0.026,black,8,'x',10); };
+    const g=new Geo(), detail=ViewModel.detail, K=gearKit(g,detail), black=[0.06,0.06,0.07], body=[0.14,0.15,0.17], tan=[0.45,0.38,0.25], glass=[0.2,0.45,0.75], red=[1,0.2,0.15], green=[0.3,1,0.45];
+    const mat=(col,m)=>m!==undefined&&m!==8?(m===9?MAT.glass:m):col===black?MAT.poly:col===tan?MAT.paint:MAT.gun;
+    const B=(x,y,z,a,b,c,col,m)=>K.B(x,y,z,a,b,c,col,mat(col,m));
+    const L=(y,prof,col,m,x=0)=>g.lathe(x,y,0,prof,col,mat(col,m),K.seg);
+    const mount=(z0,z1,y)=>{ for(const z of [z0,z1]){ B(0,y-0.028,z,0.022,0.03,0.022,black); B(0,y-0.045,z,0.044,0.012,0.03,body); K.pin(y-0.045,z,0.022,0.005); } K.rail(y-0.054,z0-0.03,z1+0.03,0.03); };
+    const turret=(y,z,r=0.014)=>{ g.cyl(0,y+0.036,z,r,0.026,black,MAT.poly,'y',K.seg); g.cyl(0.036,y,z,r,0.026,black,MAT.poly,'x',K.seg); if(detail>1){ g.cyl(0,y+0.051,z,r*0.7,0.004,[0.6,0.62,0.65],MAT.steel,'y',K.seg); g.cyl(0.051,y,z,r*0.7,0.004,[0.6,0.62,0.65],MAT.steel,'x',K.seg); } };
     if(k==='x1'){ /* إطار مفتوح صغير بزجاج ونقطة */
       B(0,-0.024,0,0.05,0.016,0.085,body); for(const x of [-0.026,0.026]) B(x,0.008,-0.02,0.008,0.055,0.016,black); B(0,0.037,-0.02,0.06,0.008,0.018,black);
       B(0,0.006,-0.024,0.044,0.05,0.003,glass,9); B(0,0.006,-0.021,0.007,0.007,0.001,red,1); B(0,-0.016,0.025,0.03,0.01,0.02,black); mount(-0.02,0.025,0); }
@@ -32,7 +34,7 @@ const Optics={
       L(0,[[-0.07,0.036],[-0.055,0.042],[-0.03,0.032],[0.04,0.032],[0.06,0.036]],body); L(0,[[-0.072,0.03],[-0.07,0.03]],glass,9); L(0,[[0.061,0.026],[0.062,0.026]],black,0);
       turret(0,0.005,0.017); B(0,0.052,-0.01,0.006,0.006,0.02,green,1); mount(-0.03,0.035,0); }
     else if(k==='x3'){ /* منظار موشوري مربع */
-      g.prism([[-0.075,-0.03],[-0.07,0.032],[0.03,0.038],[0.065,0.02],[0.065,-0.028]],-0.033,0.033,tan,8,null,0.012); L(0.002,[[-0.092,0.033],[-0.075,0.033]],black); L(0.002,[[-0.093,0.027],[-0.092,0.027]],glass,9);
+      g.prism([[-0.075,-0.03],[-0.07,0.032],[0.03,0.038],[0.065,0.02],[0.065,-0.028]],-0.033,0.033,tan,MAT.paint,null,0.012); L(0.002,[[-0.092,0.033],[-0.075,0.033]],black); L(0.002,[[-0.093,0.027],[-0.092,0.027]],glass,9);
       L(0.002,[[0.065,0.024],[0.085,0.028]],black); B(0,0.05,-0.02,0.014,0.014,0.07,black); B(0,0.058,-0.045,0.008,0.004,0.016,red,1); mount(-0.04,0.035,0); }
     else if(k==='x4'){ /* منظار قتالي بأنبوب ليف ضوئي فوقه */
       L(0,[[-0.11,0.038],[-0.085,0.038],[-0.05,0.028],[0.02,0.033],[0.06,0.025],[0.1,0.029]],body); L(0,[[-0.111,0.032],[-0.11,0.032]],glass,9); L(0,[[0.101,0.022],[0.102,0.022]],black,0);
@@ -42,10 +44,10 @@ const Optics={
       B(0,0,0,0.052,0.05,0.04,black); turret(0,0,0.018); for(const z of [-0.155,0.128]) L(0,[[z,0.039],[z+0.01,0.039]],black); mount(-0.055,0.055,0); }
     else { /* 8x: طويل بعدسة أمامية كبيرة ومظلة شمس */
       L(0.004,[[-0.27,0.047],[-0.2,0.047],[-0.19,0.05],[-0.13,0.046],[-0.08,0.022],[0.085,0.022],[0.11,0.032],[0.165,0.034]],body); L(0.004,[[-0.271,0.042],[-0.27,0.042]],[0.35,0.25,0.6],9); L(0.004,[[0.166,0.028],[0.167,0.028]],black,0);
-      B(0,0.004,-0.005,0.054,0.052,0.05,black); turret(0.004,-0.005,0.022); g.cyl(-0.036,0.004,-0.005,0.02,0.022,black,8,'x',12);
+      B(0,0.004,-0.005,0.054,0.052,0.05,black); turret(0.004,-0.005,0.022); g.cyl(-0.036,0.004,-0.005,0.02,0.022,black,MAT.poly,'x',K.seg);
       for(const z of [-0.205,-0.135,0.12]) L(0.004,[[z,z<0?0.052:0.037],[z+0.012,z<0?0.052:0.037]],black); for(const s of [-1,1]) B(0,0.042,-0.005+s*0.06,0.006,0.006,0.03,[0.9,0.75,0.2],1); mount(-0.06,0.065,0); }
     return this.meshes[k]=g.mesh();
   },
   /* يُرسم فوق مجسم السلاح: في اليد وفي شاشة التجهيزات */
-  draw(id,base){ const k=this.of(id); if(!k) return; const m=this.MOUNT[id]; draw(this.mesh(k),M.mul(base,M.t(m[0],m[1],m[2]))); }
+  draw(id,base,flash=0){ const k=this.of(id); if(!k) return; const m=this.MOUNT[id]; draw(this.mesh(k),M.mul(base,M.t(m[0],m[1],m[2])),1,flash); }
 };

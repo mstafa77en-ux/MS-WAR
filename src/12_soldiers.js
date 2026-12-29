@@ -51,7 +51,7 @@ const Soldiers={
     const gun=M.chain(torso,M.t(0.1,0.36,-0.3-(s.kick||0)*0.05),M.rx(aim),M.ry(run*0.5));
     const armR=M.chain(torso,M.t(0.29,0.48,0),M.rx(0.55+aim*0.5),M.rz(0.12)); draw(P.arm,armR); draw(P.fore,M.chain(armR,M.t(0,-0.28,0),M.rx(1.1)));
     const armL=M.chain(torso,M.t(-0.29,0.48,0),M.rx(1.0+aim*0.6),M.rz(0.5)); draw(P.arm,armL); draw(P.fore,M.chain(armL,M.t(0,-0.28,0),M.rx(0.75)));
-    const wp=ViewModel.parts[s.wid||'ak']; const gm=M.chain(gun,M.s(1.05,1.05,1.05)); draw(wp.body,gm); draw(wp.mag,gm);
+    const wp=ViewModel.parts[s.wid||'ak'].lod; const gm=M.chain(gun,M.s(1.05,1.05,1.05)); draw(wp.body,gm); draw(wp.mag,gm);
   },
   shadowAt(x,y,z){ draw(this.shadow,M.chain(M.t(x-0.25,y+0.055,z-0.22),M.s(0.75,1,0.75)),0.42); }
 };

@@ -1,9 +1,10 @@
 /* ===================== اللاعب ===================== */
+const HEAL_TIME=3;
 const Player={
-  vehicle:null, bandages:3, vehicleKills:0, name:'', team:'red', hp:100, alive:true, kills:0, deaths:0, score:0, protect:0, respawn:0, hurtT:9, isPlayer:true,
+  vehicle:null, bandages:3, healT:0, vehicleKills:0, name:'', team:'red', hp:100, alive:true, kills:0, deaths:0, score:0, protect:0, respawn:0, hurtT:9, isPlayer:true,
   x:-2, y:0, z:20, vx:0, vy:0, vz:0, yaw:0, pitch:0, ground:true, moving:0, running:false, aim:0,
   stance:'stand', prevStance:'stand', aimY:1.2, bob:0, land:0, landV:0, stepOff:0, shake:0, half:0.36, height:1.75, eye:1.6,
-  place(x,z,yaw){ this.vehicle=null; Object.assign(this,{x,y:World.height(x,z)+0.001,z,yaw,pitch:0,vx:0,vy:0,vz:0,ground:true,land:0,landV:0,stepOff:0,shake:0,aim:0,hp:100,alive:true,hurtT:9}); Stance.reset(); },
+  place(x,z,yaw){ this.vehicle=null; Object.assign(this,{x,y:World.height(x,z)+0.001,z,yaw,pitch:0,vx:0,vy:0,vz:0,ground:true,land:0,landV:0,stepOff:0,shake:0,aim:0,hp:100,alive:true,hurtT:9,healT:0}); Stance.reset(); },
   free(x,y,z){ const h=this.half; return !World.hitsBox(x-h,y,z-h,x+h,y+this.height,z+h); },
   moveAxis(k,d){
     if(!d) return;
@@ -18,19 +19,20 @@ const Player={
   update(dt){
     this.protect=Math.max(0,this.protect-dt); this.hurtT+=dt;
     /* لا تعافي تلقائي: العلاج بالضمادات فقط */
-    if(this.vehicle){ this.lastLook=[Input.lookX,Input.lookY]; this.aim=0; this.shake=approach(this.shake,0,12,dt); this.running=false; this.moving=0; Input.jump=Input.heal=Input.use=false; return; }
+    if(this.vehicle){ this.healT=0; this.lastLook=[Input.lookX,Input.lookY]; this.aim=0; this.shake=approach(this.shake,0,12,dt); this.running=false; this.moving=0; Input.jump=Input.heal=Input.use=false; return; }
     if(Input.heal){ Input.heal=false; this.heal(); }
+    if(this.healT>0) this.healStep(dt);
     /* القفز وأنت منخفض يوقّفك أولاً */
     if(Input.jump&&this.stance!=='stand'){ Input.jump=false; if(Stance.fits('stand')){ this.prevStance='stand'; Stance.set('stand'); } }
     this.eye=approach(this.eye,STANCE[this.stance].eye,12,dt);
-    const w=Weapons.cfg, wantAim=this.alive&&Input.aim&&!Weapons.reloading&&!Weapons.swapping;
+    const w=Weapons.cfg, wantAim=this.alive&&!this.healT&&Input.aim&&!Weapons.reloading&&!Weapons.swapping;
     this.aim=clamp(this.aim+(wantAim?dt:-dt)*7,0,1);
     const sens=CONFIG.lookSpeed/lerp(1,Optics.zoom(w),this.aim);
     if(this.alive){ this.yaw-=Input.lookX*sens*Settings.d.sensX; this.pitch=clamp(this.pitch-Input.lookY*sens*Settings.d.sensY,-1.45,1.45); }
     this.lastLook=[Input.lookX,Input.lookY]; Input.lookX=Input.lookY=0;
     let [ax,ay]=Input.axis(); if(!this.alive){ ax=ay=0; }
-    this.running=(Input.run||Input.keys.ShiftLeft||Input.keys.ShiftRight)&&ay>0.3&&this.aim<0.3&&this.stance==='stand';
-    const sp=(this.running?CONFIG.runSpeed:CONFIG.walkSpeed)*(w.slow||1)*STANCE[this.stance].speed*lerp(1,0.6,this.aim), s=Math.sin(this.yaw), c=Math.cos(this.yaw);
+    this.running=(Input.run||Input.keys.ShiftLeft||Input.keys.ShiftRight)&&ay>0.3&&this.aim<0.3&&this.stance==='stand'&&!this.healT;
+    const sp=(this.running?CONFIG.runSpeed:CONFIG.walkSpeed)*(w.slow||1)*STANCE[this.stance].speed*lerp(1,0.6,this.aim)*(this.healT?0.55:1), s=Math.sin(this.yaw), c=Math.cos(this.yaw);
     const rate=this.ground?14:4;
     this.vx=approach(this.vx,(-s*ay+c*ax)*sp,rate,dt); this.vz=approach(this.vz,(-c*ay-s*ax)*sp,rate,dt);
     const px=this.x, pz=this.z, ph=World.height(px,pz);
@@ -62,10 +64,17 @@ const Player={
     if(!HudEdit.on) $('use').hidden=!(st&&this.alive);
     if(Input.use){ Input.use=false; if(st&&this.alive){ if(Match.mode!=='online') this.hp=100; Weapons.refill(); Sound.play('heal'); } }
   },
-  /* ضمادة واحدة ترجع الصحة كاملة؛ لا تُستهلك إن كانت الصحة كاملة */
-  heal(){ if(!this.alive||this.bandages<=0||this.hp>=100) return false;
-    if(Match.mode==='online'){ Net.send({t:'heal'}); return true; } /* السيرفر يعالج ويرد */
-    this.bandages--; this.hp=100; Sound.play('bandage'); return true; },
+  /* ضمادة واحدة ترجع الصحة كاملة بعد انتهاء الحركة؛ لا تُستهلك إن أُلغيت أو كانت الصحة كاملة */
+  heal(){ if(!this.alive||this.healT>0||this.bandages<=0||this.hp>=100) return false;
+    this.healT=0.001; Input.fire=false; Input.reload=false; Weapons.reloading=false; Weapons.burstLeft=0; HUD.ammo(); Sound.play('healStart'); return true; },
+  healStep(dt){
+    if(!this.alive||this.hp>=100||Input.fire||Input.reload||Input.swap||Weapons.swapping){ this.healT=0; return; }
+    const prev=this.healT; this.healT+=dt;
+    if(Math.floor(prev/0.75)!==Math.floor(this.healT/0.75)&&this.healT<HEAL_TIME-0.3) Sound.play('wrap');
+    if(this.healT<HEAL_TIME) return;
+    this.healT=0;
+    if(Match.mode==='online'){ Net.send({t:'heal'}); return; } /* السيرفر يعالج ويرد */
+    this.bandages--; this.hp=100; Sound.play('bandage'); },
   camera(){
     if(this.vehicle) return Vehicles.camera(this.vehicle);
     const bobY=Math.abs(Math.sin(this.bob))*(this.running?0.085:0.05)*this.moving*(1-this.aim*0.8);

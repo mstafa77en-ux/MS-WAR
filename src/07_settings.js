@@ -2,7 +2,7 @@
 /* داخل التطبيق نحفظ نسخة ثانية في أندرويد حتى لا يضيع الحساب والإعدادات بعد التحديث */
 const Store={ get(k){ try{ let v=localStorage.getItem('mswar_'+k); if(v===null&&window.Native) v=Native.load('mswar_'+k)||null; return JSON.parse(v); }catch(_){ return null; } },
   set(k,v){ const s=JSON.stringify(v); try{ localStorage.setItem('mswar_'+k,s); }catch(_){} try{ if(window.Native) Native.save('mswar_'+k,s); }catch(_){} } };
-const DEFAULTS={ master:0.8, music:0.5, sfx:0.9, mute:{}, sensX:1, sensY:1, vibrate:true, quality:'low', models:'low', shock:true, shadows:true, echo:true, vol:{}, ver:3, fps:60, btnScale:1, btnAlpha:0.85, lang:'ar', effects:'full', layout:{} };
+const DEFAULTS={ master:0.8, music:0.5, sfx:0.9, mute:{}, sensX:1, sensY:1, vibrate:true, quality:'low', models:'low', shock:true, shadows:true, echo:true, vol:{}, ver:3, fps:60, btnScale:1, btnAlpha:0.85, lang:'ar', effects:'full', zoomfx:'on', layout:{} };
 const Settings={
   d:null,
   load(){ const old=Store.get('settings')||{}; this.d=Object.assign(JSON.parse(JSON.stringify(DEFAULTS)),old);
@@ -22,6 +22,7 @@ const Profile={
   addXP(n){ this.d.xp+=n; this.save(); }
 };
 const STR={
+  zoomfx:['تأثير التكبير','Zoom effect'], healing:['جارٍ العلاج','Healing'], healCancel:['اضغط إطلاق للإلغاء','Fire to cancel'],
   play:['العب (ضد بوتات)','Play (vs bots)'], quickm:['مباراة عشوائية','Quick match'], rooms:['غرف أونلاين','Online rooms'], mode:['الطور','Mode'], players:['عدد اللاعبين','Players'], tanksN:['دبابات كل فريق','Tanks per team'], jetsN:['طائرات كل فريق','Jets per team'], snow:['الثلج','Snow'], modeTdm:['مواجهة','Deathmatch'], modeConq:['احتلال','Conquest'],
   loadingMap:['جارٍ تحميل الخريطة…','Loading map…'], searching:['ندوّر على غرفة…','Finding a room…'], autoStart:['تبدأ تلقائياً خلال ثوانٍ','Starts automatically in a few seconds'], onlineNote:['الأونلاين: طور المواجهة فقط. الإعدادات (الخريطة والعدد والمركبات) من القائمة الرئيسية.','Online: deathmatch only. Map, players and vehicles come from the main menu.'],
   scope:['المنظار (ركّب أو شيل)','Scope (attach or remove)'], noScope:['بدون — الأصلي','None — factory'], scOn:['مركّب:','Attached:'], noScopes:['القنبلة اليدوية ما تقبل منظار','Grenades take no scope'],

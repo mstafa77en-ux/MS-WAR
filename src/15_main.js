@@ -2,7 +2,7 @@
 const Game={
   state:'loading', scale:1, last:0, frames:0, ft:0, time:0, fov:1.25,
   quality(){ return {low:{q:0,max:0.85,fog:0.0068,detail:30,view:0.8,refl:0,clouds:0,smap:0,aniso:1},medium:{q:1,max:1.2,fog:0.0062,detail:60,view:1,refl:1,clouds:1,smap:1024,aniso:4},high:{q:2,max:1.7,fog:0.0056,detail:120,view:1.3,refl:1,clouds:1,smap:2048,aniso:8}}[Settings.d.quality]; },
-  applyQuality(){ useQuality(this.quality().q); Textures.sharpen(this.quality().aniso); this.scale=Math.min(window.devicePixelRatio||1,this.quality().max); this.resize(); },
+  applyQuality(){ ViewModel.setDetail(this.quality().q?2:1); useQuality(this.quality().q); Textures.sharpen(this.quality().aniso); this.scale=Math.min(window.devicePixelRatio||1,this.quality().max); this.resize(); },
   resize(){
     const W=window.innerWidth, H=window.innerHeight; rotated=H>W;
     VW=rotated?H:W; VH=rotated?W:H;
@@ -42,7 +42,7 @@ const Game={
     gl.uniformMatrix4fv(U.uVP,false,vp);
     gl.uniform3f(U.uEye,cam.x,cam.y,cam.z); gl.uniform3fv(U.uSun,sun); gl.uniform3fv(U.uFog,fog); gl.uniform1f(U.uFogD,q.fog*World.fogK);
     gl.uniform1f(U.uRefl,q.refl||Settings.d.models!=='low'?1:0); gl.uniform1f(U.uShadow,Settings.d.shadows?0.78:0); gl.uniform1f(U.uHalf,World.HALF);
-    gl.uniform1f(U.uSmapOn,sm&&sm.ok?1:0);
+    gl.uniform1f(U.uSmapOn,sm&&sm.ok?1:0); gl.uniform1f(U.uNB,0.14);
     if(sm&&sm.ok){ gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D,sm.tex); gl.activeTexture(gl.TEXTURE0); gl.uniformMatrix4fv(U.uL,false,sm.m); gl.uniform1f(U.uTexel,1/sm.size); }
     World.render(vp,cam,Settings.d.models==='high'?Math.max(q.detail,60):q.detail,q.view);
     Vehicles.render(cam);
@@ -71,6 +71,8 @@ const Game={
     /* نزيح المجسم لمنتصف المساحة الظاهرة يسار قائمة الاختيار */
     const shift=-Math.tan(0.425)*aspect*Math.min(0.44,340/VW)*P.dist*(w.kind==='grenade'?0.45:1);
     const m=M.chain(M.t(shift,0,-P.dist*(w.kind==='grenade'?0.45:1)),M.rx(P.pitch),M.ry(P.yaw+1.57),M.t(0,0,center));
+    if(this.quality().q){ const p=ViewModel.parts[P.id], k=Optics.of(P.id), list=[[p.body,m],[p.mag,m]]; if(k){ const mt=Optics.MOUNT[P.id]; list.push([Optics.mesh(k),M.mul(m,M.t(mt[0],mt[1],mt[2]))]); }
+      GearShadow.apply(list,xfP(m,[0,0,-center]),1,[0.4,0.7,0.6]); }
     draw(ViewModel.parts[P.id].body,m); draw(ViewModel.parts[P.id].mag,m); Optics.draw(P.id,m);
   },
   step(dt){
