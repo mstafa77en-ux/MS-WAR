@@ -23,7 +23,7 @@ const Weapons={
   get cfg(){ return WEAPONS[Profile.d.loadout[this.slot]]; },
   refill(){ this.ammo=Profile.d.loadout.map(id=>WEAPONS[id].mag); this.reloading=false; this.burstLeft=0; HUD.ammo(); },
   reset(){ this.slot=0; this.cool=0; this.swapping=true; this.swapped=true; this.swapT=SWAP_TIME/2; this.shots=0; this.refill(); },
-    startReload(){ if(this.reloading||this.swapping||this.ammo[this.slot]===this.cfg.mag) return; this.reloading=true; this.reloadT=0; this.burstLeft=0; Sound.play('reload'); HUD.ammo(); },
+    startReload(){ if(this.reloading||this.swapping||this.ammo[this.slot]===this.cfg.mag) return; this.reloading=true; this.reloadT=0; this.burstLeft=0; Sfx.reload()||Sound.play('reload'); HUD.ammo(); },
   update(dt){
     if(!Player.alive||Player.vehicle||Player.climb){ Input.swap=Input.reload=false; this.spin=0; Sound.stopShot('player'); return; }
     this.spin=clamp(this.spin+(Input.fire&&this.cfg.spin&&!this.reloading?dt:-dt)/(this.cfg.spin||0.35),0,1);

@@ -46,7 +46,7 @@ const Pad={
     const yaw=v.team==='red'?-Math.PI/2:Math.PI/2;
     /* حطام قديم فوق المربع يُزال */
     for(const q of Vehicles.all) if(q.dead&&!q.stored&&Math.hypot(q.x-p.x,q.z-p.z)<7){ q.stored=true; World.dynamic=World.dynamic.filter(b=>b.owner!==q); }
-    Object.assign(v,{stored:false,dead:false,empty:true,driver:null,hp:v.max,x:p.x,z:p.z,yaw,y:World.height(p.x,p.z)+(v.kind==='tank'?0:1.75),state:v.kind==='tank'?'ground':'parked',speed:0,v:0,turret:0,pitch:0,roll:0,deadT:0,net:null,home:{x:p.x,z:p.z,yaw}});
+    Object.assign(v,{rockets:Vehicles.RMAX,reloads:Vehicles.RELOADS,reloadT:0,stored:false,dead:false,empty:true,driver:null,hp:v.max,x:p.x,z:p.z,yaw,y:World.height(p.x,p.z)+(v.kind==='tank'?0:1.75),state:v.kind==='tank'?'ground':'parked',speed:0,v:0,turret:0,pitch:0,roll:0,deadT:0,net:null,home:{x:p.x,z:p.z,yaw}});
     v.trail.length=0;
     if(v.kind==='tank'){ Vehicles.placeBoxes(v); World.dynamic.push(...v.boxes); }
     FX.burst([v.x,1.5,v.z],[0,1,0],[1,0.85,0.3],30,9);
@@ -122,7 +122,7 @@ const Seek={
       Projectiles.impact({point,normal:dir.map(v=>-v),vehicle:T},b); return true;
     }
     for(let j=0;j<3;j++) b.p[j]+=b.v[j]*dt;
-    Trails.push(b.trail,b.p); FX.smoke(b.p,0.3,0.9,[0.75,0.73,0.7]);
+    Trails.push(b.trail,b.p); FX.smoke(b.p,0.34,0.8,b.glow||[0.75,0.73,0.7]);
     if(b.life<=0){ Projectiles.impact({point:b.p.slice(),normal:[0,1,0]},b); return true; }
     return false;
   }

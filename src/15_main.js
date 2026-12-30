@@ -35,8 +35,8 @@ const Game={
     const pip=Pip.key(), hands=this.state!=='menu'&&this.state!=='results'&&Match.mode!=='demo'&&Player.alive&&!Player.vehicle&&!this.shot;
     let aimVP=vp; this.lensR=0;
     if(pip){ /* السلاح أولاً، ثم العالم المكبّر داخل العدسة فوقه، ثم إطار المنظار */
-      Pip.offset(aspect); gl.clear(gl.DEPTH_BUFFER_BIT); ViewModel.render(aspect);
-      const zf=1.25/SCOPES[pip].z, lv=aspect>1.2?zf*0.96:zf*1.15;
+      Pip.offset(aspect); if(!Player.vehicle){ gl.clear(gl.DEPTH_BUFFER_BIT); ViewModel.render(aspect); }
+      const zf=1.25/Pip.zoom(pip), lv=aspect>1.2?zf*0.96:zf*1.15;
       Pip.begin(pip); useQuality(q.q); /* لا نرسم إلا ما يقع داخل دائرة العدسة */
       const cull=2*Math.atan(Math.tan(lv/2)*Pip.R[pip]*1.12); aimVP=this.scene(cam,lv,aspect,q,sm,cull); Pip.end(); this.lensR=Pip.R[pip]*VH/2;
       gl.uniformMatrix4fv(U.uVP,false,vp);

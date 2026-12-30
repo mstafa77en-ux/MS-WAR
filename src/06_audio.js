@@ -16,7 +16,7 @@ const Sound={
     /* صدى الشارع قصير، وصدى الساحة أطول */
     this.echo=[[0.11,0.28,2600],[0.24,0.34,1800]].map(([time,fb,cut])=>{ const inp=c.createGain(), dl=c.createDelay(1), f=c.createBiquadFilter(), g=c.createGain();
       dl.delayTime.value=time; f.type='lowpass'; f.frequency.value=cut; g.gain.value=fb; inp.connect(dl); dl.connect(f); f.connect(g); g.connect(dl); f.connect(this.matchBus); return inp; });
-    this.apply(); this.startLoops(); Clips.decodeAll();
+    this.apply(); this.startLoops(); Clips.decodeAll(); Sfx.decode();
     this.timer=setInterval(()=>this.music(),420);
     document.addEventListener('visibilitychange',()=>{ document.hidden?c.suspend():c.resume(); });
   },
@@ -29,7 +29,7 @@ const Sound={
     s.buffer=this.noise; s.loop=true; f.type=type; f.frequency.value=freq; s.connect(f); f.connect(e); this.track(s,g); s.start(t,Math.random()*0.4); s.stop(t+dur); },
   track(node,g){ this.live.add(node); node.onended=()=>this.live.delete(node); },
   /* إيقاف أصوات المباراة (قائمة الإيقاف) وإرجاعها */
-  matchAudio(on){ if(!this.ctx) return; if(!on){ this.stopAllShots(); for(const n of this.live) try{ n.stop(); }catch(_){} this.live.clear(); } this.matchBus.gain.value=on?1:0; },
+  matchAudio(on){ if(!this.ctx) return; if(!on){ Sfx.stopFar(); this.stopAllShots(); for(const n of this.live) try{ n.stop(); }catch(_){} this.live.clear(); } this.matchBus.gain.value=on?1:0; },
   /* سلسلة مكانية: مستوى + مرشح حدة + اتجاه + صدى */
   chain(group){ const c=this.ctx, inp=c.createGain(), lp=c.createBiquadFilter(), sends=[]; lp.type='lowpass'; inp.connect(lp);
     let pan=null, tail=lp; if(c.createStereoPanner){ pan=c.createStereoPanner(); lp.connect(pan); tail=pan; } tail.connect(this.bus[group]);
@@ -42,15 +42,12 @@ const Sound={
   shot(w,key,x,y,z){
     if(!this.ctx||Match.mode==='demo') return; const mine=key==='player', now=this.ctx.currentTime, buf=Clips.buf[w.id];
     const h=mine?{gain:1,cut:20000,pan:0,wet:0.08}:this.hear(x,y,z,10);
-    /* رمي العدو من بعيد: دوي خاص يُسمع لمسافة طويلة ويوصل متأخراً بسرعة الصوت */
-    if(!buf&&Guns.has(w.id)){
-      const far=!mine&&h.d>48; if(!mine&&(h.d>420||(!far&&h.gain<0.015))) return;
-      if(!mine){ this.recent=this.recent.filter(t=>now-t<0.25); if(this.recent.length>14) return; this.recent.push(now); }
-      const ch=this.chain('weapon');
-      this.place(ch,far?{gain:clamp(0.62*Math.pow(48/h.d,0.75),0,0.62),cut:clamp(5200-h.d*14,900,4500),pan:h.pan,wet:0.2}:h,mine?0.85:0.9);
-      const src=this.ctx.createBufferSource(); src.buffer=Guns.buffer(this.ctx,w.id,far); src.playbackRate.value=0.96+Math.random()*0.08;
-      src.connect(ch.inp); this.track(src); src.start(now+(far?Math.min(0.7,h.d/343):0)); return;
-    }
+    /* أصوات اللاعب المرفقة (ما لم يرفع مقطعاً لهذا السلاح من الإعدادات) */
+    if(!buf){
+      if(!mine&&h.d>48&&key.team!==Player.team&&Sfx.farShot()) return;
+      if(Sfx.has(w.id)){
+        if(!mine){ if(h.gain<0.015) return; this.recent=this.recent.filter(t=>now-t<0.25); if(this.recent.length>14) return; this.recent.push(now); }
+        Sfx.shot(w.id,key,mine?{gain:1,pan:0}:h); return; } }
     if(!mine&&h.gain<0.015) return;
     const loop=buf&&w.auto&&buf.duration>0.45; let S=this.shots.get(key);
     if(S&&(S.id!==w.id||(S.loop&&!loop))){ this.stopShot(key); S=null; }
@@ -178,6 +175,7 @@ const Sound={
   },
   update(dt){
     const L=this.loops; if(!L) return;
+    Sfx.update();
     for(const [key,S] of this.shots) if(this.ctx.currentTime>S.until) this.stopShot(key);
     L.t+=dt; if(L.t<0.08) return; const step=L.t; L.t=0;
     const now=this.ctx.currentTime, set=(p,v)=>p.setTargetAtTime(v,now,0.12);

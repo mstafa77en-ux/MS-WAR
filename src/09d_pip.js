@@ -1,10 +1,13 @@
 /* ===================== المنظار من داخل العدسة: العالم المكبّر يُرسم داخل عدسة سكوب ثلاثي الأبعاد ===================== */
 const Pip={
   /* نصف قطر العدسة نسبة إلى نصف ارتفاع الشاشة */
-  R:{x1:0.40,x2:0.48,x3:0.53,x4:0.58,x6:0.63,x8:0.67},
+  R:{x1:0.40,x2:0.48,x3:0.53,x4:0.58,x6:0.63,x8:0.67,tank:0.76,jet:0.72},
+  zoom(k){ return k==='tank'?4.5:k==='jet'?3.2:SCOPES[k].z; },
   DIST:0.42, meshes:{}, prog:null, loc:null, o:[0,0],
   /* المنظار المركّب الذي ننظر من خلاله الآن، أو null */
-  key(){ if(Match.mode==='demo'||Game.shot||!Player.alive||Player.vehicle||Player.climb||Weapons.swapping||Player.aim<=0.85||!Optics.zoomOn()) return null;
+  key(){ const v=Player.vehicle;
+    if(v) return Vehicles.sight&&Match.mode!=='demo'&&!Game.shot&&Player.alive&&(Game.state==='play'||Game.state==='pause')?v.kind:null;
+    if(Match.mode==='demo'||Game.shot||!Player.alive||Player.climb||Weapons.swapping||Player.aim<=0.85||!Optics.zoomOn()) return null;
     if(Game.state!=='play'&&Game.state!=='pause') return null; return Optics.of(Weapons.cfg.id); },
   /* اهتزاز خفيف مشترك بين إطار المنظار وفتحة العدسة */
   offset(aspect){ const tn=Math.tan((aspect>1.2?0.95:1.2)/2), k=ViewModel.kick; this.o=[ViewModel.swayX*0.25/(tn*aspect), ViewModel.swayY*0.25/tn+k*0.03]; return this.o; },
@@ -33,7 +36,7 @@ const Pip={
       g.quad([P(prof[j],a),P(prof[j],b),P(prof[j+1],b),P(prof[j+1],a)],c,m); } };
     const knob=(ang,r,z,size,c=black)=>{ const x=Math.cos(ang)*r, y=Math.sin(ang)*r, xf=M.chain(M.t(x,y,z),M.rz(ang-1.5708));
       g.cyl(0,size*0.6,0,size,size*1.2,c,MAT.poly,'y',14,xf); g.cyl(0,size*1.25,0,size*0.7,size*0.16,steel,MAT.steel,'y',14,xf); };
-    const spec={ x1:{out:1.1,len:0.22}, x2:{out:1.2,len:0.55}, x3:{out:1.17,len:0.5}, x4:{out:1.2,len:0.8}, x6:{out:1.17,len:1.0}, x8:{out:1.28,len:1.35} }[k], o=spec.out, L=spec.len;
+    const spec={ x1:{out:1.1,len:0.22}, x2:{out:1.2,len:0.55}, x3:{out:1.17,len:0.5}, x4:{out:1.2,len:0.8}, x6:{out:1.17,len:1.0}, x8:{out:1.28,len:1.35}, tank:{out:1.2,len:0.7}, jet:{out:1.07,len:0.12} }[k], o=spec.out, L=spec.len;
     ring([[-L,1.0],[0,1.0]],black,MAT.poly);                               /* الجدار الداخلي */
     ring([[0,1.0],[0.03,1.035],[0.03,o-0.05],[-0.02,o]],body,MAT.gun);      /* وجه العينية */
     if(k==='x3'){ ring([[-0.02,o],[-0.02,o+0.06],[-L,o+0.06],[-L,1.0]],tan,MAT.paint,8,0.3927); ring([[0.03,o-0.05],[0.04,o]],black,MAT.poly,8,0.3927); }
@@ -45,6 +48,11 @@ const Pip={
     if(k==='x6'){ knob(1.5708,o,-0.4,0.17); knob(0,o,-0.4,0.17); ring([[0.05,o-0.02],[0.05,o+0.06],[-0.07,o+0.06]],black,MAT.poly); }
     if(k==='x8'){ knob(1.5708,o,-0.45,0.2); knob(0,o,-0.45,0.2); knob(3.14159,o,-0.45,0.17); ring([[0.06,o-0.04],[0.06,o+0.08],[-0.12,o+0.08]],black,MAT.poly);
       for(const s of [-1,1]) g.box(s*0.5,o+0.04,-0.16,0.06,0.1,0.1,[0.9,0.75,0.2],1); }
+    if(k==='tank'){ const olive=[0.22,0.25,0.17]; g.box(0,o+0.16,-0.12,1.5,0.24,0.5,olive,MAT.paint); g.box(0,o+0.02,-0.1,1.1,0.12,0.4,black,MAT.poly);
+      for(let i=0;i<12;i++){ const a=i/12*6.28318+0.26; g.cyl(Math.cos(a)*(o-0.07),Math.sin(a)*(o-0.07),0.02,0.035,0.05,steel,MAT.steel,'z',10); }
+      for(const s of [-1,1]){ g.box(s*(o+0.14),-0.05,-0.14,0.26,0.8,0.3,olive,MAT.paint); g.box(s*(o+0.14),-0.55,-0.05,0.18,0.3,0.16,black,MAT.poly); } }
+    if(k==='jet'){ const c2=[0.3,0.95,1]; for(const s of [-1,1]){ g.box(s*(o+0.14),-0.2,-0.08,0.09,1.7,0.12,body,MAT.gun); g.box(s*(o+0.14),0.66,-0.08,0.14,0.09,0.14,c2,1); }
+      g.box(0,o+0.14,-0.1,0.7,0.08,0.14,body,MAT.gun); g.box(0,o+0.14,-0.02,0.12,0.04,0.02,c2,1); g.box(0,-o-0.2,-0.12,2.5,0.2,0.34,black,MAT.poly); }
     /* القاعدة التي تمسك المنظار بسكة السلاح */
     g.box(0,-o-0.14,-0.18,0.3,0.34,0.3,black,MAT.poly); g.box(0,-1.43,-0.18,0.8,0.14,0.34,body,MAT.gun);
     for(const s of [-1,1]) g.cyl(s*0.43,-1.43,-0.18,0.06,0.08,steel,MAT.steel,'x',12);

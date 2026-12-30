@@ -96,7 +96,7 @@ const Net={
       case 'start': this.syncRoom(m.room); UI.playOnline(m); break;
       case 'snap': if(Match.mode!=='online') return; this.snapshot(m); break;
       case 'shot': { const a=this.others.get(m.id); if(!a||Match.mode!=='online') return; const w=this.weaponDef(m.w); if(!w) return;
-        if(this.mine(a)) return; Projectiles.spawn(m.o,m.v,w,a,w.color,m.h>=0?V[m.h]:null); const b=Projectiles.list[Projectiles.list.length-1]; b.ghost=true; if(m.s&&b.homing){ b.seek=true; b.life=9; } a.kick=1;
+        if(this.mine(a)) return; Projectiles.spawn(m.o,m.v,w,a,w.color,m.h>=0?V[m.h]:null); const b=Projectiles.list[Projectiles.list.length-1]; b.ghost=true; if(m.w==='vrocket'){ const g=Vehicles.GLOW[a.vehicle?a.vehicle.kind:'tank']; b.glow=b.color=g; } if(m.s&&b.homing){ b.seek=true; b.life=9; } a.kick=1;
         if(WEAPONS[m.w]) Sound.shot(w,a,m.o[0],m.o[1],m.o[2]); else Sound.at(m.w==='vrocket'?'rocket':'vmg',m.o[0],m.o[2],1,m.o[1]); break; }
       case 'hp': { const a=this.actor(m.id); if(!a) return; const lost=m.hp<a.hp; a.hp=m.hp; if(lost) a.hurtT=0;
         if(a===Player&&lost){ Sound.play('hurt'); Player.shake=Math.min(0.06,Player.shake+0.025); HUD.damage(this.actor(m.by)); if(Settings.d.vibrate&&navigator.vibrate) try{ navigator.vibrate(25); }catch(_){} }

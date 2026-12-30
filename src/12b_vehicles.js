@@ -88,6 +88,15 @@ const Vehicles={
   MG:{ id:'vmg', dmg:16, vdmg:5, delay:0.11, speed:190, gravity:0, splash:0, size:0.06, color:[1,0.85,0.35], pellets:1 },
   ROCKET:{ id:'vrocket', dmg:130, vdmg:340, delay:1.6, speed:75, gravity:0, splash:5, size:0.2, color:[1,0.6,0.2], pellets:1, kind:'rocket' },
 
+  RMAX:10, RELOADS:2, RELOAD_TIME:2.5, sight:false,
+  /* ألوان الصواريخ الخيالية: بلازما بنفسجية للدبابة، ونوفا سماوية للطائرة */
+  GLOW:{ tank:[0.78,0.3,1], jet:[0.2,0.9,1] },
+  /* مخزون مركبة اللاعب: التعبئة تأخذ وقتاً، وتُحسب المحاولة عند اكتمالها */
+  stock(v,dt){
+    if(Input.vreload){ Input.vreload=false; if(v.reloadT<=0){ if(v.reloads>0&&v.rockets<this.RMAX){ v.reloadT=this.RELOAD_TIME; Sfx.reload()||Sound.play('reload'); } else Sound.play('empty'); } }
+    if(v.reloadT>0){ v.reloadT-=dt; if(v.reloadT<=0){ v.reloadT=0; v.rockets=this.RMAX; v.reloads--; Sound.play('equip'); } }
+  },
+
   /* مواقع البداية: (الفريق، الرقم) — الثالثة من كل نوع فارغة قرب قاعدة الفريق ليركبها اللاعب */
   TANK_AT:[[-105,48],[-105,-52],[-90,12]], JET_AT:[[-118,32],[-118,8],[-112,-18]],
   reset(mode,rules){
@@ -114,7 +123,7 @@ const Vehicles={
   make(kind,team,i,x,z,yaw,empty){
     const tank=kind==='tank', hp=tank?1000:500;
     const v={ kind,team,i,x,z,yaw,y:0, home:{x,z,yaw}, hp,max:hp, dead:false, empty, driver:null, deadT:0, name:(tank?['دبابة','Tank']:['طائرة','Jet'])[Settings.d&&Settings.d.lang==='en'?1:0]+' '+(i+1),
-      isPlayer:false, kills:0, score:0, v:0, speed:0, turret:0, aimPitch:0, phase:0, pitch:0, roll:0, vel:[0,0,0], trail:[], rockets:tank?12:8, cool:0, rcool:1+Math.random()*3, think:Math.random(), target:null, path:[], stuck:0, back:0,
+      isPlayer:false, kills:0, score:0, v:0, speed:0, turret:0, aimPitch:0, phase:0, pitch:0, roll:0, vel:[0,0,0], trail:[], rockets:10, reloads:2, reloadT:0, cool:0, rcool:1+Math.random()*3, think:Math.random(), target:null, path:[], stuck:0, back:0,
       state:tank?'ground':(empty?'parked':'fly'), boxes:tank?[0,1,2].map(()=>({min:[0,0,0],max:[0,0,0],owner:null})):[] };
     for(const b of v.boxes) b.owner=v;
     if(!tank){ if(!empty){ v.y=30+i*9; v.speed=30; } else v.y=1.75; }
@@ -188,6 +197,7 @@ const Vehicles={
   },
   leave(destroyed){
     const v=Player.vehicle; if(!v) return;
+    v.reloadT=0; /* النزول أثناء التعبئة يلغيها بلا خسارة محاولة */
     const air=v.kind==='jet'&&v.state!=='parked';
     const spot=(air?this.groundSpot(v.x,v.z):this.exitSpot(v))||[v.home.x,v.home.z+(v.home.z>0?-6:6)];
     /* الطائرة المتروكة في الجو ترجع وتهبط وحدها */
@@ -201,7 +211,8 @@ const Vehicles={
   hudMode(kind){
     const on=!!kind;
     for(const id of ['jump','run','aim','reload','swap','use','heal','fire','crouch','prone']) $(id).classList.toggle('veh-off',on);
-    for(const id of ['vexit','vfire','vrocket','vboost']) $(id).hidden=!on||(id==='vboost'&&kind!=='jet');
+    for(const id of ['vexit','vfire','vrocket','vboost','vreload','vscope']) $(id).hidden=!on||(id==='vboost'&&kind!=='jet');
+    this.sight=false; $('vscope').classList.remove('on'); $('vstock').hidden=!on; Input.vreload=false;
     if($('ammo')) $('ammo').classList.toggle('veh-off',on);
     HudEdit.apply();
   },
@@ -211,6 +222,7 @@ const Vehicles={
     this.time+=dt; this.dust-=dt; const puff=this.dust<=0; if(puff) this.dust=0.14;
     const P=Player.vehicle;
     if(P&&(!Player.alive||Match.mode==='demo')) this.leave(false);
+    if(Player.vehicle) this.stock(Player.vehicle,dt); else Input.vreload=false;
     for(const v of this.all){
       v.cool-=dt; v.rcool-=dt; v.flash=Math.max(0,(v.flash||0)-dt*3);
       if(v.stored) continue;
@@ -281,7 +293,8 @@ const Vehicles={
   fire(v,w,dir,owner,homing){
     const from=this.muzzleOf(v,dir), err=w===this.MG?0.012:0.004, d=dir.map(q=>q+(Math.random()-0.5)*err*2);
     const vel=d.map(q=>q*w.speed);
-    const b=Projectiles.spawn(from,vel,w,owner,w.color,homing);
+    const glow=w===this.ROCKET?this.GLOW[v.kind]:null;
+    const b=Projectiles.spawn(from,vel,w,owner,glow||w.color,homing); if(glow) b.glow=glow;
     if(Match.mode==='online'&&owner===Player) Net.shot(w.id,from,vel,b.homing?b.homing.id:-1,b.seek);
     const mine=v===Player.vehicle, cannon=w===this.ROCKET;
     if(mine){ Sound.play(cannon?(v.kind==='tank'?'cannon':'rocket'):'vmg'); Player.shake=Math.min(0.06,Player.shake+(cannon?0.04:0.006)); }
@@ -297,7 +310,7 @@ const Vehicles={
   /* ---------- قيادة اللاعب ---------- */
   lookT:0, look:[0,0],
   driveTank(t,dt){
-    const sens=CONFIG.lookSpeed;
+    const sens=CONFIG.lookSpeed*(this.sight?0.3:1);
     Player.yaw-=Input.lookX*sens*Settings.d.sensX; Player.pitch=clamp(Player.pitch-Input.lookY*sens*Settings.d.sensY,-0.35,0.45); Input.lookX=Input.lookY=0;
     const [ax,ay]=Input.axis();
     this.moveTank(t,ay,ax*(ay<-0.2?-1:1),dt);
@@ -315,7 +328,8 @@ const Vehicles={
   },
   playerFire(v){
     if(Input.vfire&&v.cool<=0){ v.cool=this.MG.delay; this.fire(v,this.MG,this.aimDir(v),Player); }
-    if(Input.vrocket){ if(v.rockets>0&&v.rcool<=0){ v.rockets--; v.rcool=this.ROCKET.delay; const dir=this.aimDir(v); this.fire(v,this.ROCKET,dir,Player,v.kind==='jet'?this.lockTarget(v,dir):null); } Input.vrocket=false; }
+    if(Input.vrocket){ if(v.rockets<=0) Sound.play('empty');
+      if(v.rockets>0&&v.reloadT<=0&&v.rcool<=0){ v.rockets--; v.rcool=this.ROCKET.delay; const dir=this.aimDir(v); this.fire(v,this.ROCKET,dir,Player,v.kind==='jet'?this.lockTarget(v,dir):null); } Input.vrocket=false; }
   },
   /* فيزياء الطائرة المشتركة */
   steerJet(j,turn,climb,speed,dt,minY){
@@ -335,7 +349,7 @@ const Vehicles={
     this.steerJet(j,clamp(-d*2,-1,1),0,j.speed||30,dt,22); return true;
   },
   flyPlayer(j,dt){
-    const sens=CONFIG.lookSpeed;
+    const sens=CONFIG.lookSpeed*(this.sight?0.35:1);
     /* السحب يدير النظر مؤقتاً ثم يعود خلف الطائرة */
     if(Input.lookX||Input.lookY){ this.look[0]=clamp(this.look[0]-Input.lookX*sens*Settings.d.sensX,-1.6,1.6); this.look[1]=clamp(this.look[1]-Input.lookY*sens*Settings.d.sensY,-0.8,0.6); this.lookT=1.2; Input.lookX=Input.lookY=0; }
     if((this.lookT-=dt)<=0){ this.look[0]=approach(this.look[0],0,2.5,dt); this.look[1]=approach(this.look[1],0,2,dt); }
@@ -417,6 +431,9 @@ const Vehicles={
   camera(v){
     const tank=v.kind==='tank';
     const yaw=tank?Player.yaw:v.yaw+this.look[0], pitch=tank?Player.pitch:v.pitch*0.8+this.look[1];
+    if(this.sight&&v===Player.vehicle){ /* من عين المنظار: فوق البرج للدبابة، ومن المقدمة للطائرة */
+      const f=forward(yaw,pitch), k=tank?0.6:6.5, sh=Player.shake*0.5;
+      return {x:v.x+f[0]*k,y:v.y+(tank?3.5:0.3)+f[1]*k,z:v.z+f[2]*k,yaw:yaw+(Math.random()-0.5)*sh,pitch:pitch+(Math.random()-0.5)*sh,roll:0,fov:1.25/1.15}; }
     const dist=tank?10:17, f=forward(yaw,pitch), o=[v.x,tank?v.y+3.6:v.y+3.4,v.z];
     let p=[o[0]-f[0]*dist,o[1]-f[1]*dist+(tank?1:1.2),o[2]-f[2]*dist]; const floor=World.height(p[0],p[2])+0.8; if(p[1]<floor) p[1]=floor;
     const d=[p[0]-o[0],p[1]-o[1],p[2]-o[2]], l=Math.hypot(...d)||1, h=World.ray(o,d.map(q=>q/l),l);
@@ -427,7 +444,7 @@ const Vehicles={
   render(cam){
     const limit={low:28,medium:55,high:130}[Settings.d.models], shadows=Settings.d.shadows;
     for(const t of this.tanks){
-      if(t.stored) continue;
+      if(t.stored||(this.sight&&t===Player.vehicle)) continue;
       const d=Math.hypot(t.x-cam.x,t.z-cam.z); if(d>230||!Game.seen(t.x,t.y+1.5,t.z,7)) continue;
       const P=this.parts[t.team], dark=t.dead?-0.72:(t.flash||0);
       const fx=-Math.sin(t.yaw)*2.5, fz=-Math.cos(t.yaw)*2.5, tilt=World.terr?Math.atan2(World.height(t.x+fx,t.z+fz)-World.height(t.x-fx,t.z-fz),5):0;
@@ -438,7 +455,7 @@ const Vehicles={
       if(shadows){ blend(true); draw(this.soft,M.chain(M.t(t.x-0.7,t.y+0.05,t.z-0.6),M.ry(t.yaw),M.s(2.7,1,4.6)),0.62); blend(false); }
     }
     for(const j of this.jets){
-      if(j.stored) continue;
+      if(j.stored||(this.sight&&j===Player.vehicle)) continue;
       if(Math.hypot(j.x-cam.x,j.z-cam.z)>330||!Game.seen(j.x,j.y,j.z,8)) continue;
       const J=this.jetMesh[j.team], m=M.chain(M.t(j.x,j.y,j.z),M.ry(j.yaw),M.rx(j.pitch),M.rz(j.roll));
       draw(J.body,m,1,j.dead?-0.72:(j.flash||0));

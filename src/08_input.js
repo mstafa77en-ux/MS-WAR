@@ -3,7 +3,7 @@ const stage=$('stage'), hud=$('hud');
 let VW=1, VH=1, rotated=false;
 const localXY=e=>rotated ? [e.clientY, window.innerWidth-e.clientX] : [e.clientX, e.clientY];
 const Input={
-  mx:0, my:0, lookX:0, lookY:0, fire:false, jump:false, run:false, reload:false, swap:false, aim:false, use:false, heal:false, vfire:false, vrocket:false, boost:false,
+  mx:0, my:0, lookX:0, lookY:0, fire:false, jump:false, run:false, reload:false, swap:false, aim:false, use:false, heal:false, vfire:false, vrocket:false, vreload:false, boost:false,
   pointers:new Map(), keys:{},
   init(){
     const joy=$('joy'), knob=$('knob');
@@ -29,6 +29,8 @@ const Input={
         if(el.id==='vfire'){ this.vfire=true; el.classList.add('on'); }
         if(el.id==='vboost'){ this.boost=true; el.classList.add('on'); }
         if(el.id==='vrocket') this.vrocket=true;
+        if(el.id==='vreload') this.vreload=true;
+        if(el.id==='vscope'){ Vehicles.sight=!Vehicles.sight; el.classList.toggle('on',Vehicles.sight); }
         if(el.id==='mark') Marks.pick();
         if(el.id==='crouch'||el.id==='prone') Stance.toggle(el.id);
         if(el.id==='board_v') Vehicles.requestBoard();
@@ -63,7 +65,7 @@ const Input={
     document.addEventListener('contextmenu',e=>e.preventDefault());
     /* لوحة المفاتيح للتجربة على الحاسوب */
     const key=(e,v)=>{ if(Game.state!=='play') return; this.keys[e.code]=v; if(e.code==='Space')this.jump=v; if(e.code==='KeyF'){ this.fire=v; this.vfire=v; } if(e.code==='ShiftLeft') this.boost=v;
-      if(v&&e.code==='KeyH')this.heal=true; if(v&&e.code==='KeyT')Marks.pick(); if(v&&e.code==='KeyC')Stance.toggle('crouch'); if(v&&e.code==='KeyZ')Stance.toggle('prone'); if(v&&e.code==='KeyX')this.vrocket=true; if(v&&e.code==='KeyB'){ Player.vehicle?Vehicles.requestExit():Vehicles.requestBoard(); }
+      if(v&&e.code==='KeyH')this.heal=true; if(v&&e.code==='KeyT')Marks.pick(); if(v&&e.code==='KeyC')Stance.toggle('crouch'); if(v&&e.code==='KeyZ')Stance.toggle('prone'); if(v&&e.code==='KeyX')this.vrocket=true; if(v&&e.code==='KeyG')this.vreload=true; if(v&&e.code==='KeyB'){ Player.vehicle?Vehicles.requestExit():Vehicles.requestBoard(); }
       if(v&&e.code==='KeyR')this.reload=true; if(v&&e.code==='KeyQ')this.swap=true; if(v&&e.code==='KeyE')this.use=true; if(v&&e.code==='KeyV')this.aim=!this.aim; if(v&&e.code==='Escape')UI.pause(); };
     addEventListener('keydown',e=>key(e,true)); addEventListener('keyup',e=>key(e,false));
     addEventListener('blur',()=>this.release()); document.addEventListener('visibilitychange',()=>{ this.release(); if(document.hidden&&Game.state==='play') UI.pause(); });
@@ -75,7 +77,7 @@ const Input={
 };
 /* محرر واجهة التحكم: سحب وتكبير وشفافية لكل زر */
 const HudEdit={
-  on:false, sel:null, ids:['joy','fire','jump','run','reload','swap','aim','use','pause','heal','mark','board_v','vexit','vfire','vrocket','vboost','crouch','prone'], drag:null,
+  on:false, sel:null, ids:['joy','fire','jump','run','reload','swap','aim','use','pause','heal','mark','board_v','vexit','vfire','vrocket','vboost','vreload','vscope','crouch','prone'], drag:null,
   apply(){
     const s=Settings.d;
     for(const id of this.ids){ const el=$(id), c=s.layout[id]||{}, size=el.offsetWidth||parseFloat(getComputedStyle(el).width)||60;

@@ -45,11 +45,13 @@ const Projectiles={
         Trails.push(b.trail,hit.point); this.impact(hit,b); this.list.splice(i,1); continue; }
       for(let k=0;k<3;k++) b.p[k]+=b.v[k]*dt;
       Trails.push(b.trail,b.p);
-      if(b.w.kind==='rocket') FX.smoke(b.p,0.22,0.7,[0.72,0.7,0.68]);
+      if(b.glow){ FX.smoke(b.p,0.34,0.45,b.glow); FX.smoke(b.p,0.16,0.2,[1,1,1]); }
+      else if(b.w.kind==='rocket') FX.smoke(b.p,0.22,0.7,[0.72,0.7,0.68]);
       if(b.life<=0){ if(b.w.splash) this.impact({point:b.p.slice(),normal:[0,1,0]},b); this.list.splice(i,1); }
     }
   },
   impact(hit,b){
+    if(b.glow) FX.burst(hit.point,[0,1,0],b.glow,30,12);
     const w=b.w, mine=b.owner===Player||(b.owner===Player.vehicle&&!!Player.vehicle);
     if(b.ghost){ /* طلقة لاعب آخر: مؤثرات فقط، والضرر يقرره جهازه عبر السيرفر */
       FX.burst(hit.point,hit.normal,b.color,5,4); if(w.splash) Boom.at(hit.point,w.splash); return; }

@@ -17,8 +17,8 @@ const HUD={
       /* داخل العدسة ثلاثية الأبعاد: علامة التصويب فقط، بلا غشاوة ولا إطار مرسوم */
       if(pip){ el.style.setProperty('--lens',(Game.lensR*2*200/194).toFixed(0)+'px'); el.innerHTML=`<svg viewBox="-100 -100 200 200"><defs><clipPath id="lensclip"><circle r="96"/></clipPath></defs><g clip-path="url(#lensclip)">${SIGHTS[kind].replace(/<rect[^>]*>/g,'').replace(/<circle r="78"[^>]*>/,'')}<circle r="93" fill="none" stroke="#000" stroke-width="9" opacity=".32"/></g></svg><b></b>`; }
       else el.innerHTML=`<svg viewBox="-100 -100 200 200"><defs><clipPath id="lensclip"><circle r="96"/></clipPath></defs><circle r="96" fill="rgba(120,170,220,.05)"/><g clip-path="url(#lensclip)">${SIGHTS[kind]}</g><circle r="97" fill="none" stroke="#0b0f17" stroke-width="4" opacity=".9"/><circle r="94.4" fill="none" stroke="#9fd0ff" stroke-width=".7" opacity=".55"/></svg><b></b>`; this.rangeT=0; }
-    if(!['pgo','ring','arc','x4','x6','x8'].includes(kind)||(this.rangeT-=dt)>0) return;
-    this.rangeT=0.2; const c=Player.camera(), hit=Combat.ray([c.x,c.y,c.z],forward(Player.yaw,Player.pitch),['x4','x6','x8'].includes(kind)?500:150,Player);
+    if(!['pgo','ring','arc','x4','x6','x8','tank','jet'].includes(kind)||(this.rangeT-=dt)>0) return;
+    this.rangeT=0.2; const c=Player.camera(), hit=Combat.ray([c.x,c.y,c.z],forward(c.yaw,c.pitch),['x4','x6','x8','tank','jet'].includes(kind)?500:150,Player);
     el.lastChild.textContent=hit?Math.round(hit.t)+' m':'--- m';
   },
   clock(s){ s=Math.max(0,Math.ceil(s)); return (s/60|0)+':'+String(s%60).padStart(2,'0'); },
@@ -35,9 +35,11 @@ const HUD={
     this.set('hpv',String(Math.ceil(Math.max(0,v?v.hp:Player.hp)))); $('hpbar').style.width=Math.max(0,pc)+'%';
     { const b=$('jump'), k=Player.canClimb, label=t(k?'climb':'jump'); if(b.textContent!==label) b.textContent=label; }
     this.set('heal',`${t('heal')} ×${Player.bandages}`); $('heal').classList.toggle('dim',Player.bandages<=0||Player.hp>=100);
-    if(v) this.set('vrocket',`${t('vrocket')}<small>${v.rockets}</small>`);
+    if(v){ this.set('vrocket',`${t('vrocket')}<small>${v.rockets}</small>`); $('vrocket').classList.toggle('dim',v.rockets<=0||v.reloadT>0);
+      this.set('vreload',`${t('vreload')}<small>${v.reloads}</small>`); $('vreload').classList.toggle('dim',v.reloads<=0||v.rockets>=Vehicles.RMAX||v.reloadT>0);
+      this.set('vstock',v.reloadT>0?`${t('vloading')} <b>${v.reloadT.toFixed(1)}</b>`:`${t('vmissiles')} <b>${v.rockets}/${Vehicles.RMAX}</b> · ${t('vrefills')} <b>${v.reloads}</b>`); }
     this.set('counts',`${t('myk')} <b>${Player.kills}</b> &nbsp; ${t('myv')} <b>${Player.vehicleKills}</b>`);
-    if(v){ $('cross').hidden=false; $('scope').hidden=true; }
+    if(v){ const on=!!lens&&Game.lensR>0; $('cross').hidden=on; $('scope').hidden=!on; if(on) this.sight(v.kind,dt); }
     if(Match.mode==='tdm'||Match.mode==='online'){ this.set('sr',String(Match.score.red)); this.set('sb',String(Match.score.blue)); this.set('clock',this.clock(Match.time)); }
     if(Match.mode==='conquest'){ this.set('sr',String(Match.score.red)); this.set('sb',String(Match.score.blue)); this.set('clock','/ '+Match.limit); }
     if(Match.mode==='training') this.set('tclock',this.clock(Match.time));
@@ -71,6 +73,9 @@ const HUD={
 const line=(d,c,w=0.8)=>`<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}"/>`;
 const ring=(r,c,w=0.8)=>`<circle r="${r}" fill="none" stroke="${c}" stroke-width="${w}"/>`;
 const SIGHTS={
+  /* منظار الدبابة: علامة مدفع وخطوط مسافة. منظار الطائرة: دائرة تسديد سماوية */
+  tank: line('M-96 0H-22M22 0H96','#8dff9a',1.1)+line('M-6 6L0 0L6 6','#8dff9a',1.6)+line('M0 12V70','#8dff9a',0.8)+line('M-12 22H12M-9 36H9M-6 50H6M-3 64H3','#8dff9a',1)+line('M-60 -5V5M-40 -4V4M40 -4V4M60 -5V5','#8dff9a',1)+line('M-70 -62H-52M-70 -62V-44M70 -62H52M70 -62V-44','#8dff9a',1.4),
+  jet: ring(34,'#59f6ff',1.2)+ring(60,'#59f6ff',0.5)+`<circle r="1.8" fill="#59f6ff"/>`+line('M0 -46V-34M0 34V46M-46 0H-34M34 0H46','#59f6ff',1.4)+line('M-88 -18H-70L-64 -12M88 -18H70L64 -12M-88 18H-70L-64 12M88 18H70L64 12','#59f6ff',1),
   iron: line('M-30 12V0H-12M30 12V0H12','#0b0d12',5)+line('M0 30V2','#0b0d12',3)+`<circle cy="0" r="1.4" fill="#ffd23f"/>`,
   x1: `<circle r="2.6" fill="#ff2d20"/>`+ring(9,'#ff2d20',0.6)+`<rect x="-44" y="-36" width="88" height="72" rx="12" fill="none" stroke="#11151d" stroke-width="6"/>`,
   x2: ring(16,'#4dff7a',1.4)+`<circle r="1.8" fill="#4dff7a"/>`+line('M0 16V40M-40 0H-16M16 0H40','#4dff7a',1)+ring(78,'#05070c',5),
