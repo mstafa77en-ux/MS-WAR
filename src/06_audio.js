@@ -6,7 +6,11 @@ const Sound={
   init(){
     if(this.ctx){ this.ctx.resume(); return; }
     const AC=window.AudioContext||window.webkitAudioContext; if(!AC) return;
-    const c=this.ctx=new AC(); const n=c.sampleRate; this.noise=c.createBuffer(1,n,c.sampleRate);
+    /* مخزن صوت أكبر قليلاً: يمنع التقطيع على الموبايلات المتوسطة */
+    let c; try{ c=new AC({latencyHint:'balanced'}); }catch(_){ c=new AC(); } this.ctx=c;
+    /* أندرويد يوقف الصوت أحياناً (إشعار أو مكالمة): أي لمسة ترجّعه */
+    addEventListener('pointerdown',()=>{ if(c.state!=='running'&&!document.hidden) c.resume(); },true);
+    const n=c.sampleRate; this.noise=c.createBuffer(1,n,c.sampleRate);
     const d=this.noise.getChannelData(0); for(let i=0;i<n;i++) d[i]=Math.random()*2-1;
     this.master=c.createGain();
     /* محدِّد يمنع تراكم أصوات اللاعبين من تجاوز المستوى العام */
@@ -44,7 +48,7 @@ const Sound={
     const h=mine?{gain:1,cut:20000,pan:0,wet:0.08}:this.hear(x,y,z,10);
     /* أصوات اللاعب المرفقة (ما لم يرفع مقطعاً لهذا السلاح من الإعدادات) */
     if(!buf){
-      if(!mine&&h.d>48&&key.team!==Player.team&&Sfx.farShot()) return;
+      if(!mine&&h.d>48&&key.team!==Player.team&&Sfx.farShot(w.auto)) return;
       if(Sfx.has(w.id)){
         if(!mine){ if(h.gain<0.015) return; this.recent=this.recent.filter(t=>now-t<0.25); if(this.recent.length>14) return; this.recent.push(now); }
         Sfx.shot(w.id,key,mine?{gain:1,pan:0}:h); return; } }
@@ -64,7 +68,7 @@ const Sound={
       if(w.auto){ this.stopShot(key); this.shots.set(key,{id:w.id,src,env,ch,until:now+Math.max(w.delay*2,buf.duration)}); } }
     else { this.out=ch.inp; this.play('w_'+w.id); this.out=null; }
   },
-  stopShot(key){ const S=this.shots.get(key); if(!S) return; this.shots.delete(key); const t=this.ctx.currentTime; S.env.gain.cancelScheduledValues(t); S.env.gain.setValueAtTime(S.env.gain.value,t); S.env.gain.linearRampToValueAtTime(0,t+0.04); try{ S.src.stop(t+0.05); }catch(_){} },
+  stopShot(key){ const S=this.shots.get(key); if(!S) return; this.shots.delete(key); const t=this.ctx.currentTime, ak=S.m&&S.m.tail, fade=ak?0.008:0.04; S.env.gain.cancelScheduledValues(t); S.env.gain.setValueAtTime(S.env.gain.value,t); S.env.gain.linearRampToValueAtTime(0,t+fade); try{ S.src.stop(t+fade+0.01); }catch(_){} if(ak) Sfx.tail(S); },
   stopAllShots(){ for(const k of [...this.shots.keys()]) this.stopShot(k); },
   music(){
     if(!this.ctx||this.ctx.state!=='running'||this.level('music')===0) return;
