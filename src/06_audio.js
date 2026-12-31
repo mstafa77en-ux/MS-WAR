@@ -137,9 +137,17 @@ const Sound={
       case 'mark': T('ui',1300,1300,0.05,0.14*v,'square'); T('ui',1750,1750,0.07,0.14*v,'square',0.07); break;
       case 'bandage': H('move',3000,0.12,0.12*v,0,'highpass'); H('move',2200,0.14,0.14*v,0.18,'highpass'); T('move',520,780,0.25,0.1*v,'sine',0.34); break;
       case 'flyby': H('air',1400,2.2,0.7*v,0,'bandpass'); H('air',450,2.8,0.8*v,0.1); T('air',520,90,2.4,0.16*v,'sawtooth'); break;
-      case 'uiClick': T('ui',700,1100,0.07,0.14,'triangle'); break;
-      case 'uiBack': T('ui',600,300,0.09,0.14,'triangle'); break;
-      case 'uiGo': T('ui',400,800,0.12,0.16,'square'); T('ui',800,1600,0.18,0.1,'triangle',0.08); break;
+      /* أصوات الأزرار: إلكترونية عسكرية قصيرة وخافتة */
+      case 'uiClick': H('ui',5200,0.018,0.11,0,'highpass'); T('ui',1250,900,0.045,0.07,'square'); T('ui',320,180,0.06,0.09,'triangle'); break;
+      case 'uiBack': H('ui',3000,0.02,0.09,0,'highpass'); T('ui',700,380,0.07,0.08,'square'); T('ui',240,120,0.08,0.09,'triangle',0.035); break;
+      case 'uiGo': H('ui',4500,0.03,0.12,0,'highpass'); T('ui',520,520,0.06,0.09,'square'); T('ui',1040,1040,0.1,0.08,'square',0.07); T('ui',130,65,0.18,0.14,'sine'); break;
+      case 'b_trigger': H('ui',3800,0.014,0.07,0,'highpass'); T('ui',420,260,0.025,0.035,'square'); break;
+      case 'b_move': T('ui',240,150,0.055,0.11,'triangle'); H('ui',1400,0.03,0.06,0,'bandpass'); break;
+      case 'b_weapon': H('ui',2600,0.022,0.13,0,'bandpass'); T('ui',520,340,0.03,0.07,'square'); H('ui',3400,0.022,0.11,0.055,'bandpass'); break;
+      case 'b_view': T('ui',620,1500,0.09,0.06,'triangle'); T('ui',1900,1900,0.03,0.035,'square',0.085); break;
+      case 'b_vehicle': T('ui',150,90,0.11,0.13,'sawtooth'); H('ui',900,0.09,0.07,0.02,'bandpass'); T('ui',760,760,0.04,0.05,'square',0.09); break;
+      case 'b_arm': T('ui',980,980,0.035,0.07,'square'); T('ui',1470,1470,0.05,0.07,'square',0.05); T('ui',190,100,0.08,0.1,'triangle'); break;
+      case 'b_med': T('ui',660,660,0.08,0.07,'sine'); T('ui',990,990,0.12,0.06,'sine',0.06); break;
       case 'impact': H('hit',1800,0.08,0.14*v); break;
       case 'boom': H('explosion',4000,0.05,0.6*v,0,'highpass'); H('explosion',2500,0.14,0.65*v); H('explosion',500,0.9,0.85*v); T('explosion',110,24,0.8,0.6*v,'sine'); H('explosion',220,1.3,0.45*v,0.15); break;
       case 'ding': T('hit',1200,1200,0.1,0.12,'triangle'); T('hit',1800,1800,0.16,0.1,'triangle',0.05); break;
