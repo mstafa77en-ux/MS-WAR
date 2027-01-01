@@ -2,7 +2,11 @@
 const Game={
   state:'loading', scale:1, last:0, frames:0, ft:0, time:0, fov:1.25,
   quality(){ return {low:{q:0,max:0.85,fog:0.0068,detail:30,view:0.8,refl:0,clouds:0,smap:0,aniso:1},medium:{q:1,max:1.2,fog:0.0062,detail:60,view:1,refl:1,clouds:1,smap:1024,aniso:4},high:{q:2,max:1.7,fog:0.0056,detail:120,view:1.3,refl:1,clouds:1,smap:2048,aniso:8}}[Settings.d.quality]; },
-  applyQuality(){ ViewModel.setDetail(this.quality().q?2:1); useQuality(this.quality().q); Textures.sharpen(this.quality().aniso); this.scale=Math.min(window.devicePixelRatio||1,this.quality().max); this.resize(); },
+  applyQuality(){ ViewModel.setDetail(this.quality().q?2:1); useQuality(this.quality().q); Textures.sharpen(this.quality().aniso); this.scale=this.maxScale(); this.slow=this.fast=0; this.resize(); },
+  /* أعلى دقة = دقة الشاشة الأصلية */
+  maxScale(){ return Math.min(window.devicePixelRatio||1,Settings.d.res==='speed'?0.85:2); },
+  /* تغيير الدقة فقط دون إعادة ترتيب الواجهة (حتى ما تتقطع اللعبة) */
+  setScale(s){ this.scale=s; canvas.width=Math.round(VW*s); canvas.height=Math.round(VH*s); },
   resize(){
     const W=window.innerWidth, H=window.innerHeight; rotated=H>W;
     VW=rotated?H:W; VH=rotated?W:H;
@@ -114,17 +118,19 @@ const Game={
   },
   loop(now){
     requestAnimationFrame(n=>this.loop(n));
-    const cap=Settings.d.fps; if(cap<60&&now-this.last<1000/cap-4) return;
+    const cap=Settings.d.fps; if(cap<120&&now-this.last<1000/cap-2) return;
     const raw=(now-this.last)/1000||0.016; this.last=now;
     const dt=clamp(raw,0,0.05);
     this.step(dt); this.render(dt);
     this.frames++; this.ft+=raw;
     if(this.ft>=0.5){
       const fps=this.frames/this.ft; $('fps').textContent=Math.round(fps)+' FPS';
-      this.lowT=(this.lowT||0)+this.ft; if(this.lowT<2){ this.frames=0; this.ft=0; return; } this.lowT=0;
-      const max=Math.min(window.devicePixelRatio||1,this.quality().max);
-      if(this.state==='play'){ if(fps<Math.min(42,cap*0.8)&&this.scale>0.6){ this.scale=Math.max(0.6,this.scale-0.12); this.resize(); }
-        else if(fps>cap*0.93&&this.scale<max){ this.scale=Math.min(max,this.scale+0.06); this.resize(); } }
+      this.lowT=(this.lowT||0)+this.ft; if(this.lowT<1.5){ this.frames=0; this.ft=0; return; } this.lowT=0;
+      /* الدقة التلقائية: تنزل بسرعة إذا الإطارات أقل من ~50 (ولا تقل عن دقة 1.0)، وترجع ببطء */
+      if(this.state==='play'&&Settings.d.res==='auto'){ const max=this.maxScale(), min=Math.min(max,1), want=Math.min(cap,55);
+        this.fast=fps>want*0.97?(this.fast||0)+1:0;
+        if(fps<want*0.9&&this.scale>min) this.setScale(Math.max(min,this.scale*clamp(Math.sqrt(fps/want),0.7,0.92)));
+        else if(this.fast>=8&&this.scale<max){ this.setScale(Math.min(max,this.scale+0.08)); this.fast=0; } }
       this.frames=0; this.ft=0;
     }
   },

@@ -3,7 +3,7 @@ const Match={
   mode:'demo', actors:[], bots:[], score:{red:0,blue:0}, time:0, limit:25, live:false, sounds:false, feed:[], endT:0,
   spawnPoint(team){
     if(this.mode==='conquest'&&this.live){ const p=Conquest.spawnPoint(team); if(p) return p; }
-    const list=World.spawns[team]; let best=list[0], bd=-1;
+    const list=Bases.live()?Bases.spawns(team):World.spawns[team]; let best=list[0], bd=-1;
     for(const s of list){ let d=50; for(const a of this.actors) if(a.alive) d=Math.min(d,Math.hypot(a.x-s[0],a.z-s[1])*(a.team===team?3:1)); d+=Math.random(); if(d>bd){ bd=d; best=s; } }
     return best;
   },
@@ -38,7 +38,7 @@ const Match={
   startOnline(m){
     this.clear(); this.mode='online'; const room=m.room||{}; World.load(room.map||'city'); Vehicles.reset('online',{tanks:room.tanks??6,jets:room.jets??6}); this.limit=m.limit; this.time=m.time; this.score=m.score||{red:0,blue:0}; this.sounds=true;
     Object.assign(Player,{kills:0,deaths:0,score:0,name:Profile.d.name}); this.actors.push(Player);
-    Player.place(m.spawn[0],m.spawn[1],Player.team==='red'?-Math.PI/2:Math.PI/2); Weapons.reset(); this.live=true;
+    const own=Bases.on?this.spawnPoint(Player.team):m.spawn; Player.place(own[0],own[1],Player.team==='red'?-Math.PI/2:Math.PI/2); Weapons.reset(); this.live=true;
     for(const a of Net.others.values()){ Object.assign(a,{stance:'stand',aimY:1.2,alive:true,hp:100,kills:0,deaths:0,score:0,vehicle:null,die:0,net:null,y:-50});
       this.bots.push(a); this.actors.push(a); if(a instanceof Bot){ a.spawn(); a.respawn=1e9; } }
     (m.vehicles||[]).forEach(([hp,dead,driver,stored],i)=>{ const v=Vehicles.all[i]; if(stored) return; if(v.stored) Pad.deploy(v); v.hp=hp; if(dead){ v.dead=true; if(v.kind==='jet') v.state='wreck'; }
@@ -46,12 +46,12 @@ const Match={
   },
   spawnPlayer(){ const s=this.spawnPoint(Player.team); Player.place(s[0],s[1],Player.team==='red'?-Math.PI/2:Math.PI/2); Player.protect=2; Player.respawn=0; Weapons.reset(); Input.aim=false; },
   damage(a,dmg,by,head){
-    if(!a.alive||a.protect>0||!this.live) return false;
+    if(!a.alive||a.protect>0||!this.live||Bases.shield(a,by)) return false;
     if(this.mode==='online'){ if(by===Player){ Net.hit(a,dmg,head); return a!==Player; } if(Net.mine(by)) Net.hit(a,dmg,head,by.id); return false; }
     a.hp-=dmg; a.hurtT=0;
     if(a===Player){ Sound.play('hurt'); Player.shake=Math.min(0.06,Player.shake+0.025); HUD.damage(by);
       if(Settings.d.vibrate&&navigator.vibrate) try{ navigator.vibrate(25); }catch(_){} }
-    else { a.flash=0.6; if(!a.target&&by.alive){ a.path=World.path(a.x,a.z,by.x,by.z); } }
+    else { a.flash=0.6; if(!a.target&&by.alive&&Math.abs(a.x)<World.NH-2){ a.path=World.path(a.x,a.z,by.x,by.z); } }
     if(a.hp<=0) this.kill(a,by,head);
     return true;
   },

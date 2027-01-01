@@ -54,6 +54,7 @@ const Vehicles={
       d.box(0,0.55,2.12,1.7,0.42,0.34,[0.24,0.26,0.18],0); for(const x of [-0.6,0,0.6]) d.box(x,0.55,2.12,0.07,0.46,0.38,track,0);
       this.parts[team]={hull,hullD,turret:g.mesh(),turretD:d.mesh()};
     }
+    this.buildApc();
     this.jetMesh={}; for(const team of ['red','blue']){
       const grey=team==='red'?[0.5,0.47,0.46]:[0.45,0.5,0.56], dark=grey.map(v=>v*0.6), c=TEAMS[team].c, g=new Geo();
       g.lathe(0,0,0,[[-7.6,0.02],[-6.4,0.34],[-5,0.6],[-2.6,0.85],[0,0.92],[3,0.86],[5.2,0.7],[5.9,0.55]],grey,8,14,1.12,0.82);
@@ -82,6 +83,31 @@ const Vehicles={
     this.buildTankNav();
     this.reset('demo');
   },
+  /* المدرعة السريعة: هيكل مدولب ثماني العجلات وبرج صغير بمدفعي نبضات */
+  buildApc(){
+    const rubber=[0.06,0.06,0.07], steel=[0.34,0.35,0.37], black=[0.08,0.09,0.1];
+    this.apcWheels=[0,1,2,3].map(f=>{ const g=new Geo();
+      for(const s of [-1,1]) for(const z of [-2.15,-0.75,0.85,2.2]){ const x=s*1.38;
+        g.cyl(x,0.62,z,0.62,0.5,rubber,0,'x',14); g.cyl(x+s*0.03,0.62,z,0.34,0.52,steel,8,'x',10);
+        for(let k=0;k<5;k++){ const a=k*1.2566+f*0.314; g.cyl(x+s*0.28,0.62+Math.cos(a)*0.2,z+Math.sin(a)*0.2,0.06,0.05,black,0,'x',6); } }
+      return g.mesh(); });
+    this.apc={};
+    for(const team of ['red','blue']){
+      const body=team==='red'?[0.36,0.22,0.17]:[0.18,0.26,0.34], dark=body.map(v=>v*0.6), c=TEAMS[team].c, glow=c.map(v=>Math.min(1,v*1.3));
+      let g=new Geo(), d=new Geo();
+      g.prism([[-3.25,1.15],[-2.2,0.7],[2.6,0.7],[3.0,1.05],[2.85,2.0],[-1.5,2.05]],-1.05,1.05,body,8,null,0.18);
+      for(const s of [-1,1]){ g.box(s*1.38,1.38,0.05,0.62,0.12,5.9,dark,8); g.box(s*1.07,1.55,0.4,0.06,0.5,2.6,dark,8); g.box(s*1.11,1.72,0.4,0.02,0.07,2.4,glow,1);
+        d.box(s*0.7,1.32,-2.9,0.34,0.14,0.08,[0.85,0.97,1],1); d.box(s*1.38,1.55,2.7,0.5,0.3,0.5,dark,8); for(const z of [-0.5,0.4,1.3]) d.box(s*1.09,1.75,z,0.05,0.18,0.4,[0.12,0.3,0.4],9); }
+      d.box(0,2.02,-1.62,1.5,0.28,0.06,[0.12,0.32,0.45],9); d.box(0,0.95,-3.12,2.2,0.16,0.2,black,8);
+      for(let i=0;i<5;i++) d.box(0,2.07,1.5+i*0.24,1.4,0.05,0.1,black,8);
+      const hull=g.mesh(), hullD=d.mesh(); g=new Geo(); d=new Geo();
+      g.cyl(0,0.05,0,0.85,0.14,black,8,'y',16);
+      g.prism([[-1.0,0.1],[-0.55,0.62],[0.85,0.66],[1.15,0.14]],-0.72,0.72,body,8,null,0.2);
+      for(const s of [-1,1]){ g.cyl(s*0.34,0.36,-1.9,0.09,2.0,black,8,'z',10); g.cyl(s*0.34,0.36,-2.9,0.14,0.2,glow,1,'z',10); for(let k=0;k<4;k++) d.cyl(s*0.34,0.36,-1.25-k*0.35,0.14,0.08,steel,8,'z',10); g.box(s*0.78,0.42,0.1,0.1,0.22,0.9,glow,1); }
+      d.cyl(0.25,0.82,0.35,0.22,0.16,dark,8,'y',12); d.cyl(-0.35,1.25,0.6,0.014,1.3,black,0,'y',6); d.cyl(-0.35,1.93,0.6,0.07,0.09,glow,1,'y',8);
+      this.apc[team]={hull,hullD,turret:g.mesh(),turretD:d.mesh()};
+    }
+  },
   makeGear(){ const g=new Geo(); g.cyl(0,0.75,0,0.08,1.1,[0.6,0.62,0.65],8,'y',8); g.cyl(0,0.3,0,0.3,0.26,[0.06,0.06,0.07],0,'x',12); return g.mesh(); },
 
   /* ---------- الأسلحة المركّبة على المركبات ---------- */
@@ -90,7 +116,7 @@ const Vehicles={
 
   RMAX:10, RELOADS:2, RELOAD_TIME:2.5, sight:false,
   /* ألوان الصواريخ الخيالية: بلازما بنفسجية للدبابة، ونوفا سماوية للطائرة */
-  GLOW:{ tank:[0.78,0.3,1], jet:[0.2,0.9,1] },
+  GLOW:{ tank:[0.78,0.3,1], jet:[0.2,0.9,1], apc:[0.3,1,0.45] }, PULSE:[0.35,1,0.85],
   /* مخزون مركبة اللاعب: التعبئة تأخذ وقتاً، وتُحسب المحاولة عند اكتمالها */
   stock(v,dt){
     if(Input.vreload){ Input.vreload=false; if(v.reloadT<=0){ if(v.reloads>0&&v.rockets<this.RMAX){ v.reloadT=this.RELOAD_TIME; Sfx.reload()||Sound.play('reload'); } else Sound.play('empty'); } }
@@ -102,24 +128,37 @@ const Vehicles={
   reset(mode,rules){
     const R=Object.assign({tanks:6,jets:6},rules); this.mode=mode; World.dynamic=[]; const at=World.veh||{tank:this.TANK_AT,jet:this.JET_AT}; this.tanks=[]; this.jets=[]; const online=mode==='online';
     for(const team of ['red','blue']){ const m=team==='red'?1:-1, yaw=team==='red'?-Math.PI/2:Math.PI/2;
+      const base=Bases.on&&(mode==='tdm'||online);
       for(let i=0;i<3;i++){
-        const [tx,tz]=at.tank[i], parked=online||i===2;
-        this.tanks.push(this.make('tank',team,i,tx*m,tz,yaw,parked&&mode!=='demo'));
-        const [jx,jz]=at.jet[i];
-        this.jets.push(this.make('jet',team,i,jx*m,jz,yaw,parked&&mode!=='demo'));
+        let [tx,tz]=at.tank[i]; tx*=m; const parked=online||i===2;
+        /* المركبات الواقفة تصطف داخل كراج قاعدتها، كل واحدة بموقف */
+        if(base&&parked) [tx,tz]=Bases.tankAt(team,[1,2,0][i]);
+        this.tanks.push(this.make('tank',team,i,tx,tz,yaw,parked&&mode!=='demo'));
+        /* الأونلاين: السيرفر ما تغيّر، فموقعان من الدبابات الواقفة يصيرن مدرعات بكل الأجهزة */
+        if(online&&i<2) this.toApc(this.tanks[this.tanks.length-1]);
+        let [jx,jz]=at.jet[i]; jx*=m;
+        if(base&&parked) [jx,jz]=Bases.jetAt(team,i);
+        this.jets.push(this.make('jet',team,i,jx,jz,yaw,parked&&mode!=='demo'));
         /* ما زاد على العدد المختار يُشال من المباراة (الأرقام تبقى ثابتة للأونلاين) */
         for(const [v,n] of [[this.tanks[this.tanks.length-1],R.tanks],[this.jets[this.jets.length-1],R.jets]]) if([1,2,0][i]>=n) v.off=v.stored=v.dead=true; /* العدد القليل: أول مركبة هي الفارغة حتى اللاعب يلگاها */
       } }
     /* مخزن مربع الظهور: ثلاث دبابات وثلاث طائرات لكل فريق، بأرقام ثابتة 12-23 */
     const pool=[];
     if(mode!=='demo') for(const team of ['red','blue']) for(const kind of ['tank','jet']) for(let i=0;i<3;i++){ const v=this.make(kind,team,i+3,0,0,0,true); v.stored=v.dead=true; v.off=i+3>=(kind==='tank'?R.tanks:R.jets); pool.push(v); }
-    this.all=[...this.tanks,...this.jets,...pool]; this.all.forEach((v,i)=>v.id=i);
+    /* بدون أونلاين: مدرعتان واقفتان بالكراج واثنتان بالمخزن لكل فريق، بعد الأرقام الأصلية */
+    const extra=[];
+    if(mode==='tdm'&&Bases.on&&R.tanks>0) for(const team of ['red','blue']) for(let i=0;i<4;i++){
+      const stored=i>1, [x,z]=stored?[0,0]:Bases.tankAt(team,3+i), v=this.toApc(this.make('tank',team,6+i,x,z,team==='red'?-Math.PI/2:Math.PI/2,true));
+      if(stored) v.stored=v.dead=true; extra.push(v); }
+    this.all=[...this.tanks,...this.jets,...pool,...extra]; this.all.forEach((v,i)=>v.id=i);
+    for(const v of extra) (v.stored?pool:this.tanks).push(v);
     for(const v of this.tanks){ v.y=World.height(v.x,v.z); if(v.stored) continue; this.placeBoxes(v); World.dynamic.push(...v.boxes); }
     for(const v of this.jets) if(!v.stored&&v.empty) v.y=World.height(v.x,v.z)+1.75;
     for(const v of pool) (v.kind==='tank'?this.tanks:this.jets).push(v);
     Pad.reset();
     this.near=null;
   },
+  toApc(v){ v.apc=true; v.name=['مدرعة','APC'][Settings.d&&Settings.d.lang==='en'?1:0]+' '+(v.i%6+1); return v; },
   make(kind,team,i,x,z,yaw,empty){
     const tank=kind==='tank', hp=tank?1000:500;
     const v={ kind,team,i,x,z,yaw,y:0, home:{x,z,yaw}, hp,max:hp, dead:false, empty, driver:null, deadT:0, name:(tank?['دبابة','Tank']:['طائرة','Jet'])[Settings.d&&Settings.d.lang==='en'?1:0]+' '+(i+1),
@@ -138,7 +177,7 @@ const Vehicles={
   /* صندوق موجّه مع اتجاه المركبة */
   rayHit(v,o,d,max){
     if(v.stored) return null;
-    const tank=v.kind==='tank', half=tank?[2.0,1.45,3.6]:[2.6,1.2,6.4], cy=tank?v.y+1.35:v.y;
+    const tank=v.kind==='tank', half=tank?(v.apc?[1.75,1.35,3.2]:[2.0,1.45,3.6]):[2.6,1.2,6.4], cy=tank?v.y+1.35:v.y;
     const rx=o[0]-v.x, ry=o[1]-cy, rz=o[2]-v.z; if(Math.hypot(rx,ry,rz)-10>max) return null;
     const c=Math.cos(v.yaw), s=Math.sin(v.yaw), O=[rx*c-rz*s, ry, rx*s+rz*c], D=[d[0]*c-d[2]*s, d[1], d[0]*s+d[2]*c];
     let t0=0,t1=max;
@@ -147,7 +186,7 @@ const Vehicles={
     return t0<max&&t0>0?t0:null;
   },
   damage(v,dmg,by){
-    if(v.dead||dmg<=0||!Match.live) return;
+    if(v.dead||dmg<=0||!Match.live||Bases.shield(v,by)) return;
     if(Match.mode==='online'){ if(by===Player||by===Player.vehicle) Net.vhit(v,dmg); else if(Net.mine(by)) Net.vhit(v,dmg,by.id); return; }
     v.hp=Math.max(0,v.hp-dmg); v.flash=0.5;
     if(!v.empty&&v!==Player.vehicle&&by&&!by.dead) v.target=by.vehicle||(by.kind?by:v.target);
@@ -185,14 +224,14 @@ const Vehicles={
   exitSpot(v){
     const rx=Math.cos(v.yaw), rz=-Math.sin(v.yaw), h=Player.half;
     for(const d of [3.2,4.4,6,8]) for(const [ax,az] of [[rx,rz],[-rx,-rz],[-rz,rx],[rz,-rx]]){
-      const x=v.x+ax*d, z=v.z+az*d; if(Math.abs(x)<World.HALF-2&&Math.abs(z)<World.HALF-2&&!World.hitsBox(x-h,World.height(x,z)+0.05,z-h,x+h,World.height(x,z)+1.8,z+h)) return [x,z]; }
+      const x=v.x+ax*d, z=v.z+az*d; if(Math.abs(x)<World.HALF-2&&Math.abs(z)<World.HALF-2&&!Bases.blocked(v.team,x,z,0.4)&&!World.hitsBox(x-h,World.height(x,z)+0.05,z-h,x+h,World.height(x,z)+1.8,z+h)) return [x,z]; }
     return null;
   },
   requestExit(){ if(Player.vehicle) this.leave(false); },
   /* أرض فارغة تحت الطائرة مباشرة، أو أقرب مكان لها */
   groundSpot(x0,z0){
     const h=Player.half, E=World.HALF-2; x0=clamp(x0,-E,E); z0=clamp(z0,-E,E);
-    for(let d=0;d<30;d+=1) for(let k=0;k<(d?12:1);k++){ const x=clamp(x0+Math.cos(k*0.524)*d,-E,E), z=clamp(z0+Math.sin(k*0.524)*d,-E,E); if(!World.hitsBox(x-h,World.height(x,z)+0.05,z-h,x+h,World.height(x,z)+1.8,z+h)) return [x,z]; }
+    for(let d=0;d<30;d+=1) for(let k=0;k<(d?12:1);k++){ const x=clamp(x0+Math.cos(k*0.524)*d,-E,E), z=clamp(z0+Math.sin(k*0.524)*d,-E,E); if(!Bases.blocked(Player.team,x,z,0.4)&&!World.hitsBox(x-h,World.height(x,z)+0.05,z-h,x+h,World.height(x,z)+1.8,z+h)) return [x,z]; }
     return null;
   },
   leave(destroyed){
@@ -233,6 +272,7 @@ const Vehicles={
       else if(v.empty&&v.kind==='jet'&&v.state==='return') this.returnStep(v,dt);
       else if(!v.empty&&Match.mode!=='training'&&Match.mode!=='online') v.kind==='tank'?this.aiTank(v,dt):this.aiJet(v,dt);
       else v.v=0;
+      if(v.kind==='jet'&&v.state!=='parked') this.keepOut(v,dt);
       if(v.kind==='tank'){
         v.y=World.height(v.x,v.z);
         this.placeBoxes(v);
@@ -271,34 +311,43 @@ const Vehicles={
     for(let d=0.2;d<6;d+=0.2) for(let k=0;k<8;k++){ a.x=clamp(x+Math.cos(k*0.785)*d,2-World.HALF,World.HALF-2); a.z=clamp(z+Math.sin(k*0.785)*d,2-World.HALF,World.HALF-2); if(!World.hitsBox(a.x-h,a.y+0.05,a.z-h,a.x+h,a.y+1.7,a.z+h)) return; }
     a.x=x; a.z=z;
   },
+  /* الطائرة ما تدخل أجواء قاعدة الخصم: تُدفع للحد وتستدير */
+  keepOut(j,dt){
+    const m=10; if(!Bases.blocked(j.team,j.x,j.z,m)) return;
+    const s=Math.sign(j.x)||1, du=Math.abs(j.x)-Bases.cx, ox=Bases.HU+m+0.2-Math.abs(du), oz=Bases.HV+m+0.2-Math.abs(j.z);
+    if(ox<oz) j.x=s*(Bases.cx+(du<0?-1:1)*(Bases.HU+m+0.2)); else j.z=(j.z<0?-1:1)*(Bases.HV+m+0.2);
+    const want=Math.atan2(-(s*(Bases.cx-150)-j.x),j.z); j.yaw+=Math.atan2(Math.sin(want-j.yaw),Math.cos(want-j.yaw))*Math.min(1,dt*3);
+  },
   clearAt(t,x,z,yaw){
     const fx=-Math.sin(yaw), fz=-Math.cos(yaw);
-    for(const o of [-2,0,2]){ const cx=x+fx*o, cz=z+fz*o; if(Math.abs(cx)>World.HALF-1.7||Math.abs(cz)>World.HALF-1.7||World.hitsBox(cx-1.6,World.height(cx,cz)+0.45,cz-1.6,cx+1.6,World.height(cx,cz)+2.2,cz+1.6,t)) return false; }
+    for(const o of [-2,0,2]){ const cx=x+fx*o, cz=z+fz*o; if(Math.abs(cx)>World.HALF-1.7||Math.abs(cz)>World.HALF-1.7||World.hitsBox(cx-1.6,World.height(cx,cz)+0.45,cz-1.6,cx+1.6,World.height(cx,cz)+2.2,cz+1.6,t)||Bases.blocked(t.team,cx,cz,1.7)) return false; }
     /* الدبابة لا تتسلق المنحدرات الشديدة */
     if(World.terr){ const h=World.height(x+fx*2.5,z+fz*2.5), b=World.height(x-fx*2.5,z-fz*2.5); if(Math.abs(h-b)>3.6&&Math.max(h,b)>World.height(t.x,t.z)+1) return false; }
     return true;
   },
   /* تحريك الدبابة: throttle من -1 إلى 1 ، turn موجب = يمين */
   moveTank(t,throttle,turn,dt){
-    t.v=approach(t.v,throttle*(throttle>0?9:5),7,dt);
-    const yaw=t.yaw-turn*1.25*dt; if(turn&&this.clearAt(t,t.x,t.z,yaw)) t.yaw=yaw;
+    t.v=approach(t.v,throttle*(t.apc?(throttle>0?18:8):(throttle>0?9:5)),t.apc?13:7,dt);
+    const yaw=t.yaw-turn*(t.apc?1.7:1.25)*dt; if(turn&&this.clearAt(t,t.x,t.z,yaw)) t.yaw=yaw;
     if(Math.abs(t.v)>0.01){ const x=t.x-Math.sin(t.yaw)*t.v*dt, z=t.z-Math.cos(t.yaw)*t.v*dt;
       if(this.clearAt(t,x,z,t.yaw)){ t.x=x; t.z=z; } else t.v=0; }
     t.phase+=(t.v+Math.abs(turn)*1.5*(Math.abs(t.v)<1?1:0))*dt;
   },
   muzzleOf(v,dir){
     if(v.kind==='jet') return [v.x+dir[0]*7.2,v.y+dir[1]*7.2-0.3,v.z+dir[2]*7.2];
-    const h=Math.hypot(dir[0],dir[2])||1; return [v.x+dir[0]/h*6.2,v.y+2.08+dir[1]*3,v.z+dir[2]/h*6.2];
+    const h=Math.hypot(dir[0],dir[2])||1, l=v.apc?3.4:6.2; return [v.x+dir[0]/h*l,v.y+(v.apc?2.36:2.08)+dir[1]*3,v.z+dir[2]/h*l];
   },
   fire(v,w,dir,owner,homing){
     const from=this.muzzleOf(v,dir), err=w===this.MG?0.012:0.004, d=dir.map(q=>q+(Math.random()-0.5)*err*2);
     const vel=d.map(q=>q*w.speed);
-    const glow=w===this.ROCKET?this.GLOW[v.kind]:null;
+    const glow=w===this.ROCKET?this.GLOW[v.apc?'apc':v.kind]:v.apc?this.PULSE:null;
     const b=Projectiles.spawn(from,vel,w,owner,glow||w.color,homing); if(glow) b.glow=glow;
     if(Match.mode==='online'&&owner===Player) Net.shot(w.id,from,vel,b.homing?b.homing.id:-1,b.seek);
     const mine=v===Player.vehicle, cannon=w===this.ROCKET;
-    if(mine){ Sound.play(cannon?(v.kind==='tank'?'cannon':'rocket'):'vmg'); Player.shake=Math.min(0.06,Player.shake+(cannon?0.04:0.006)); }
-    else Sound.at(cannon?(v.kind==='tank'?'cannon':'rocket'):'vmg',v.x,v.z,1,v.y+1.5);
+    const snd=cannon?(v.kind==='tank'&&!v.apc?'cannon':'rocket'):v.apc?'pulse':'vmg';
+    if(mine){ Sound.play(snd); Player.shake=Math.min(0.06,Player.shake+(cannon?0.04:0.006)); }
+    else Sound.at(snd,v.x,v.z,1,v.y+1.5);
+    if(v.apc) FX.burst(from,d,glow,cannon?22:4,cannon?10:5);
     if(cannon){ Boom.launch(from,mine); FX.smoke(from,0.9,1.4,[0.7,0.68,0.65]); }
   },
   /* هدف الصاروخ الموجّه: أقرب مركبة خصم ضمن مخروط التصويب */
@@ -367,7 +416,7 @@ const Vehicles={
   /* ---------- الذكاء الآلي: خصمه من مركبات الفريق الآخر فقط ---------- */
   pick(v){
     let best=null, bd=1e9;
-    for(const q of this.all){ if(q.dead||q.team===v.team||(q.empty&&!q.driver)) continue;
+    for(const q of this.all){ if(q.dead||q.team===v.team||(q.empty&&!q.driver)||Bases.sheltered(q)) continue;
       let d=Math.hypot(q.x-v.x,q.z-v.z); if(q.kind!==v.kind) d+=v.kind==='tank'?160:120; if(q===v.target) d-=25; if(d<bd){ bd=d; best=q; } }
     return best;
   },
@@ -450,8 +499,9 @@ const Vehicles={
       const fx=-Math.sin(t.yaw)*2.5, fz=-Math.cos(t.yaw)*2.5, tilt=World.terr?Math.atan2(World.height(t.x+fx,t.z+fz)-World.height(t.x-fx,t.z-fz),5):0;
       const root=M.chain(M.t(t.x,t.y,t.z),M.ry(t.yaw),M.rx(tilt)), body=M.mul(root,M.t(0,t.dead?-0.12:Math.sin(t.phase*4)*0.012*(Math.abs(t.v)>0.5),0));
       const tur=t.dead?M.chain(body,M.t(0.25,1.55,0.5),M.ry(t.turret+0.5),M.rz(0.2),M.rx(-0.08)):M.chain(body,M.t(0,1.68,0.2),M.ry(t.turret));
-      draw(this.tracks[Math.floor(Math.abs(t.phase)*30)&3],root,1,t.dead?-0.6:0); draw(P.hull,body,1,dark); draw(P.turret,tur,1,dark);
-      if(d<limit){ draw(P.hullD,body,1,dark); draw(P.turretD,tur,1,dark); }
+      const A=t.apc?this.apc[t.team]:P, at=t.apc?M.chain(body,M.t(0,2.0,0.5),M.ry(t.turret+(t.dead?0.5:0))):tur;
+      draw(t.apc?this.apcWheels[Math.floor(Math.abs(t.phase)*7)&3]:this.tracks[Math.floor(Math.abs(t.phase)*30)&3],root,1,t.dead?-0.6:0); draw(A.hull,body,1,dark); draw(A.turret,at,1,dark);
+      if(d<limit){ draw(A.hullD,body,1,dark); draw(A.turretD,at,1,dark); }
       if(shadows){ blend(true); draw(this.soft,M.chain(M.t(t.x-0.7,t.y+0.05,t.z-0.6),M.ry(t.yaw),M.s(2.7,1,4.6)),0.62); blend(false); }
     }
     for(const j of this.jets){

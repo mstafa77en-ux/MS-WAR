@@ -75,6 +75,7 @@ const World={
     this.districts(g,gd,solid,flat,building,crate,barrier);
     this.outer(g,gd);
     this.cityWrecks(g,gd);
+    Bases.apply(this,g,gd);
     this.finish(g,gd);
 
 

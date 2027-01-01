@@ -103,6 +103,7 @@ public class MainActivity extends Activity {
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        highRefresh();
         web = new WebView(this);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -124,6 +125,18 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(new Bridge(), "Native");
         loadGame();
         checkUpdate();
+    }
+
+    // نطلب من الشاشة أعلى معدل تحديث بنفس دقتها (120 هرتز إن وجد)
+    @SuppressWarnings("deprecation")
+    private void highRefresh() {
+        android.view.Display d = getWindowManager().getDefaultDisplay();
+        android.view.Display.Mode best = d.getMode();
+        for (android.view.Display.Mode m : d.getSupportedModes())
+            if (m.getPhysicalWidth() == best.getPhysicalWidth() && m.getPhysicalHeight() == best.getPhysicalHeight() && m.getRefreshRate() > best.getRefreshRate()) best = m;
+        WindowManager.LayoutParams p = getWindow().getAttributes();
+        p.preferredDisplayModeId = best.getModeId();
+        getWindow().setAttributes(p);
     }
 
     @Override public void onWindowFocusChanged(boolean focus) {

@@ -192,7 +192,7 @@ const UI={
       choice('shock',[[true,t('on')],[false,t('off')]])+choice('echo',[[true,t('on')],[false,t('off')]])+
       range('sensX',0.3,2.5,0.05)+range('sensY',0.3,2.5,0.05)+choice('vibrate',[[true,t('on')],[false,t('off')]])+
       choice('quality',[['low',t('low')],['medium',t('medium')],['high',t('high')]])+choice('models',[['low',t('low')],['medium',t('medium')],['high',t('high')]])+choice('shadows',[[true,t('on')],[false,t('off')]])+
-      choice('fps',[[30,'30'],[45,'45'],[60,'60']])+choice('zoomfx',[['on',t('on')],['off',t('off')]])+choice('effects',[['full',t('full')],['lite',t('lite')],['off',t('fxOff')]])+
+      choice('res',[['speed',t('resSpeed')],['auto',t('resAuto')],['max',t('resMax')]])+choice('fps',[[30,'30'],[60,'60'],[90,'90'],[120,'120']])+choice('zoomfx',[['on',t('on')],['off',t('off')]])+choice('effects',[['full',t('full')],['lite',t('lite')],['off',t('fxOff')]])+
       range('btnScale',0.7,1.4,0.05)+range('btnAlpha',0.25,1,0.05)+choice('lang',[['ar','العربية'],['en','English']])+
       `<div class="row"><b>${t('clips')}</b></div>`+Object.values(WEAPONS).map(w=>`<div class="row clip"><span>${w.num}. ${w.n[s.lang==='en'?1:0]}<small>${Clips.source[w.id]?'✓ '+esc(Clips.source[w.id]==='built'?w.num+'.*':Clips.source[w.id]):t('missing')}</small></span><div><button class="opt" data-pick="${w.id}">${t('pick')}</button>${Clips.source[w.id]?`<button class="opt" data-unclip="${w.id}">${t('remove')}</button>`:''}</div></div>`).join('')+
       (Account.d?`<div class="row"><span>${t('recovery')}</span><b class="sel" dir="ltr">${Account.d.token.match(/.{4}/g).join('-')}</b></div><div class="row"><small>${t('recoveryHint')}</small></div>`:'')+
@@ -221,7 +221,7 @@ const UI={
     for(const c of ['red','blue','auto']) on('t_'+c,()=>{ this.team=c; this.play(false); },'uiGo');
     /* قائمة مربع المركبات: لمسها لا يحرك النظر */
     $('vmenu').addEventListener('pointerdown',e=>e.stopPropagation());
-    on('v_tank',()=>Pad.choose('tank')); on('v_jet',()=>Pad.choose('jet')); on('v_close',()=>Pad.close(),'uiBack');
+    on('v_tank',()=>Pad.choose('tank')); on('v_jet',()=>Pad.choose('jet')); on('v_apc',()=>Pad.choose('apc')); on('v_close',()=>Pad.close(),'uiBack');
     on('tBack',()=>this.show('menu'),'uiBack');
     on('lBack',()=>{ Game.state='menu'; this.show('menu'); },'uiBack');
     on('sBack',()=>{ this.show(this.back); },'uiBack');

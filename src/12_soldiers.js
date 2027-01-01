@@ -63,7 +63,7 @@ class Bot{
     Object.assign(this,{x:s[0],y:World.height(s[0],s[1])+0.001,z:s[1],yaw:this.team==='red'?-Math.PI/2:Math.PI/2,pitch:0,vy:0,hp:100,alive:true,protect:1.5,die:0,phase:Math.random()*6,walk:0,runW:0,air:0,kick:0,flash:0,path:[],think:Math.random()*0.4,target:null,seen:0,cool:0,stuck:0,side:Math.random()<0.5?-1:1,hurtT:9,
       wid:['ak','ak','ak','ak','shotgun','shotgun','minigun','rpg','sniper'][Math.random()*9|0]}); this.ammo=WEAPONS[this.wid].mag;
   }
-  free(x,z){ const h=this.half; return !World.hitsBox(x-h,this.y+0.05,z-h,x+h,this.y+this.height,z+h); }
+  free(x,z){ const h=this.half; return !Bases.blocked(this.team,x,z,0.4)&&!World.hitsBox(x-h,this.y+0.05,z-h,x+h,this.y+this.height,z+h); }
   canSee(a){ const o=[this.x,this.y+1.55,this.z], d=[a.x-o[0],a.y+(a.aimY||1.2)-o[1],a.z-o[2]], l=Math.hypot(...d); if(l>(this.wid==='sniper'?95:World.name==='city'?48:65)) return false;
     const h=World.ray(o,d.map(v=>v/l),l); return !h||!!h.target; }
   update(dt){
@@ -73,11 +73,13 @@ class Bot{
     if(this.think<=0){
       this.think=0.3+Math.random()*0.2;
       let best=null, bd=1e9;
-      for(const a of Match.actors){ if(!a.alive||a.vehicle||a.team===this.team) continue; const d=Math.hypot(a.x-this.x,a.z-this.z); if(d<bd&&this.canSee(a)){ bd=d; best=a; } }
+      for(const a of Match.actors){ if(!a.alive||a.vehicle||a.team===this.team||Bases.sheltered(a)) continue; const d=Math.hypot(a.x-this.x,a.z-this.z); if(d<bd&&this.canSee(a)){ bd=d; best=a; } }
       if(best!==this.target){ this.target=best; this.seen=0; }
+      /* خارج شبكة التنقّل (القواعد البعيدة): يمشي بالطريق من البوابة لوسط الخريطة */
+      if(!best&&!this.path.length&&(Math.abs(this.x)>World.NH-2||Bases.owner(this.x,this.z))) this.path=Bases.lane(this.x,this.z,Math.min(World.NH-8,Bases.cx-Bases.HU-14));
       if(!best&&Match.mode==='conquest'){ if(!this.path.length){ const [gx,gz]=Conquest.goal(this); if(Math.hypot(gx-this.x,gz-this.z)>2.5) this.path=World.path(this.x,this.z,gx,gz); } }
       else if(!best&&!this.path.length){
-        const foe=this.team==='red'?'blue':'red', enemies=Match.actors.filter(a=>a.alive&&a.team===foe);
+        const foe=this.team==='red'?'blue':'red', enemies=Match.actors.filter(a=>a.alive&&a.team===foe&&!Bases.sheltered(a));
         let gx,gz; if(enemies.length&&Math.random()<0.7){ const e=enemies[Math.random()*enemies.length|0]; gx=e.x; gz=e.z; } else { gx=Math.random()*130-65; gz=Math.random()*130-65; }
         this.path=World.path(this.x,this.z,gx,gz);
       }
@@ -93,7 +95,7 @@ class Bot{
       if(this.seen>0.55&&this.cool<=0&&Math.abs(Math.atan2(Math.sin(want-this.yaw),Math.cos(want-this.yaw)))<0.25&&Match.live) this.shoot(tg,l);
     } else if(this.path.length){
       const [px,pz]=this.path[0], tx=px-this.x, tz=pz-this.z, l=Math.hypot(tx,tz);
-      if(l<0.45) this.path.shift(); else { dx=tx/l; dz=tz/l; speed=this.path.length>8?5.4:3.6; want=Math.atan2(-tx,-tz); this.pitch=0; }
+      if(l<0.45) this.path.shift(); else { dx=tx/l; dz=tz/l; speed=Math.abs(this.x)>World.NH-10||Bases.owner(this.x,this.z)?7.5:this.path.length>8?5.4:3.6; want=Math.atan2(-tx,-tz); this.pitch=0; }
     }
     this.yaw+=Math.atan2(Math.sin(want-this.yaw),Math.cos(want-this.yaw))*Math.min(1,dt*9);
     const ox=this.x, oz=this.z;

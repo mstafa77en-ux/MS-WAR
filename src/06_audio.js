@@ -128,6 +128,7 @@ const Sound={
       case 'w_grenade': T(W,2900,2600,0.05,0.12*v,'triangle'); H(W,5000,0.03,0.2*v,0.04,'highpass'); H(W,800,0.22,0.3*v,0.08,'bandpass'); break;
       case 'w_minigun': H(W,4500,0.04,0.38*v); T(W,360,110,0.05,0.2*v,'sawtooth'); T(W,100,55,0.06,0.2*v,'sine'); break;
       case 'cannon': H('weapon',500,0.9,0.9*v); T('weapon',65,25,0.7,0.6*v,'sine'); H('weapon',4000,0.08,0.5*v); break;
+      case 'pulse': T('weapon',1500,260,0.1,0.2*v,'sawtooth'); T('weapon',2400,700,0.07,0.1*v,'square'); H('weapon',3500,0.04,0.2*v,0,'highpass'); break;
       case 'vmg': H('weapon',2000,0.09,0.4*v); T('weapon',140,50,0.08,0.25*v,'square'); break;
       case 'rocket': H('weapon',1600,1.1,0.55*v,0,'bandpass'); H('weapon',5000,0.12,0.3*v); break;
       case 'clang': T('hit',900,640,0.14,0.14*v,'triangle'); H('hit',5000,0.04,0.25*v); break;
@@ -175,11 +176,11 @@ const Sound={
     const emitter=group=>{ const inp=c.createGain(), lp=c.createBiquadFilter(), g=c.createGain(); lp.type='lowpass'; g.gain.value=0; inp.connect(lp); lp.connect(g);
       let pan=null; if(c.createStereoPanner){ pan=c.createStereoPanner(); g.connect(pan); pan.connect(this.bus[group]); } else g.connect(this.bus[group]);
       return {inp,lp,g,pan}; };
-    const tanks=Vehicles.tanks.map((t,i)=>{ const e=emitter('vehicle'), k=emitter('tracks'); const a=osc('sawtooth',36+i*2,0.5,e.inp), b=osc('square',54+i*3,0.18,e.inp);
+    const tanks=Vehicles.tanks.slice(0,7).map((t,i)=>{ const e=emitter('vehicle'), k=emitter('tracks'); const a=osc('sawtooth',36+i*2,0.5,e.inp), b=osc('square',54+i*3,0.18,e.inp);
       const r=c.createGain(); r.gain.value=0.5; noise('lowpass',200).connect(r); r.connect(e.inp);
       const clank=c.createGain(); clank.gain.value=0.3; noise('bandpass',2100,7).connect(clank); clank.connect(k.inp); const lfo=osc('square',9,0.28,clank.gain);
       return Object.assign(e,{a,b,lfo,k,base:36+i*2}); });
-    const jets=Vehicles.jets.map((j,i)=>{ const e=emitter('air'); const r=c.createGain(); r.gain.value=0.9; noise('bandpass',700,0.6).connect(r); r.connect(e.inp);
+    const jets=Vehicles.jets.slice(0,7).map((j,i)=>{ const e=emitter('air'); const r=c.createGain(); r.gain.value=0.9; noise('bandpass',700,0.6).connect(r); r.connect(e.inp);
       const a=osc('sawtooth',180+i*6,0.07,e.inp), b=osc('sine',1400+i*40,0.035,e.inp); return Object.assign(e,{a,b,base:180+i*6}); });
     const wind=c.createGain(), traffic=c.createGain(); wind.gain.value=0.05; traffic.gain.value=0.09;
     noise('lowpass',420).connect(wind); wind.connect(this.bus.city); noise('lowpass',150).connect(traffic); traffic.connect(this.bus.city); osc('sine',0.07,0.035,traffic.gain);
@@ -199,8 +200,8 @@ const Sound={
     const tn=near(Vehicles.tanks), jn=near(Vehicles.jets);
     L.tanks.forEach((e,i)=>{ const t=tn[i]; if(!t){ set(e.g.gain,0); set(e.k.g.gain,0); return; }
       const mine=Player.vehicle===t, h=mine?{gain:0.55,cut:2600,pan:0}:this.hear(t.x,1.5,t.z,10), rev=clamp(Math.abs(t.v)/8,0,1);
-      move(e,h,(t.empty&&!mine?0:0.4+rev*0.25),2600); set(e.a.frequency,e.base*(1+rev*0.45)); set(e.b.frequency,e.base*1.5*(1+rev*0.45));
-      set(e.k.g.gain,h.gain*rev*0.7*k); set(e.k.lp.frequency,Math.min(6000,h.cut)); if(e.k.pan) set(e.k.pan.pan,h.pan); set(e.lfo.frequency,4+rev*16); });
+      move(e,h,(t.empty&&!mine?0:0.4+rev*0.25),2600); const pit=t.apc?2.3:1; set(e.a.frequency,e.base*pit*(1+rev*(t.apc?0.8:0.45))); set(e.b.frequency,e.base*1.5*pit*(1+rev*(t.apc?0.8:0.45)));
+      set(e.k.g.gain,t.apc?0:h.gain*rev*0.7*k); set(e.k.lp.frequency,Math.min(6000,h.cut)); if(e.k.pan) set(e.k.pan.pan,h.pan); set(e.lfo.frequency,4+rev*16); });
     L.jets.forEach((e,i)=>{ const j=jn[i], mine=!!j&&Player.vehicle===j; if(!j){ set(e.g.gain,0); return; }
       const h=mine?{gain:0.4,cut:3500,pan:0}:this.hear(j.x,j.y,j.z,40), v=j.vel||[0,0,0], dx=Player.x-j.x, dy=Player.y-j.y, dz=Player.z-j.z, radial=(v[0]*dx+v[1]*dy+v[2]*dz)/(Math.hypot(dx,dy,dz)||1);
       const doppler=mine?1+(j.speed-32)/150:clamp(1+radial/340,0.65,1.5); move(e,h,0.6,5000); set(e.a.frequency,e.base*doppler); set(e.b.frequency,(1400+i*40)*doppler); });

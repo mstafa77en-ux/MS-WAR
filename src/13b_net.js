@@ -96,7 +96,7 @@ const Net={
       case 'start': this.syncRoom(m.room); UI.playOnline(m); break;
       case 'snap': if(Match.mode!=='online') return; this.snapshot(m); break;
       case 'shot': { const a=this.others.get(m.id); if(!a||Match.mode!=='online') return; const w=this.weaponDef(m.w); if(!w) return;
-        if(this.mine(a)) return; Projectiles.spawn(m.o,m.v,w,a,w.color,m.h>=0?V[m.h]:null); const b=Projectiles.list[Projectiles.list.length-1]; b.ghost=true; if(m.w==='vrocket'){ const g=Vehicles.GLOW[a.vehicle?a.vehicle.kind:'tank']; b.glow=b.color=g; } if(m.s&&b.homing){ b.seek=true; b.life=9; } a.kick=1;
+        if(this.mine(a)) return; Projectiles.spawn(m.o,m.v,w,a,w.color,m.h>=0?V[m.h]:null); const b=Projectiles.list[Projectiles.list.length-1]; b.ghost=true; if(m.w==='vrocket'){ const g=Vehicles.GLOW[a.vehicle?a.vehicle.kind:'tank']; b.glow=b.color=g; } if(a.vehicle&&a.vehicle.apc){ const g=m.w==='vrocket'?Vehicles.GLOW.apc:Vehicles.PULSE; b.glow=b.color=g; } if(m.s&&b.homing){ b.seek=true; b.life=9; } a.kick=1;
         if(WEAPONS[m.w]) Sound.shot(w,a,m.o[0],m.o[1],m.o[2]); else Sound.at(m.w==='vrocket'?'rocket':'vmg',m.o[0],m.o[2],1,m.o[1]); break; }
       case 'hp': { const a=this.actor(m.id); if(!a) return; const lost=m.hp<a.hp; a.hp=m.hp; if(lost) a.hurtT=0;
         if(a===Player&&lost){ Sound.play('hurt'); Player.shake=Math.min(0.06,Player.shake+0.025); HUD.damage(this.actor(m.by)); if(Settings.d.vibrate&&navigator.vibrate) try{ navigator.vibrate(25); }catch(_){} }
@@ -108,7 +108,7 @@ const Net={
       case 'spawn': { const a=this.actor(m.id); if(!a||Match.mode!=='online') return;
         if(this.mine(a)){ a.spawn(); a.respawn=1e9; return; }
         a.alive=true; a.hp=100;
-        if(a===Player){ Player.place(m.x,m.z,Player.team==='red'?-Math.PI/2:Math.PI/2); Weapons.reset(); Vehicles.hudMode(null); }
+        if(a===Player){ const s=Bases.on?Match.spawnPoint(Player.team):[m.x,m.z]; Player.place(s[0],s[1],Player.team==='red'?-Math.PI/2:Math.PI/2); Weapons.reset(); Vehicles.hudMode(null); }
         else { a.die=0; a.stance='stand'; a.net=[m.x,0,m.z,a.yaw,0]; a.x=m.x; a.z=m.z; a.y=0; } break; }
       case 'boarded': { const v=V[m.v]; if(!v) return; const a=this.actor(m.id); if(a===Player) Vehicles.board(v); else if(a){ v.driver=a; v.empty=false; a.vehicle=v; } break; }
       case 'left': { const v=V[m.v]; if(!v) return; const a=this.actor(m.id); if(a&&a!==Player){ a.vehicle=null; v.driver=null; v.empty=true; v.v=0; v.net=null; if(v.kind==='jet'&&!v.dead&&v.y>2) v.state='return'; } break; }

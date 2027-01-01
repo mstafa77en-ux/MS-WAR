@@ -94,7 +94,7 @@ Object.assign(World,{
     let seed=20261228; const rnd=(a=0,b=1)=>{ seed=(seed*1664525+1013904223)>>>0; return a+(b-a)*(seed/4294967296); }, pick=a=>a[rnd(0,a.length)|0];
     const g=new Geo(), gd=new Geo(), C=this.colliders, {col,solid,flat,block}=this.builder(g,gd,rnd);
     /* القرى والقواعد مناطق مستوية، والطرق تشق الممرات بين الجبال */
-    const flats=[[0,0,62],[-245,0,80],[245,0,80],[-60,-265,58],[190,-285,45],[60,265,58],[-190,285,45],[215,215,62],[-150,0,30],[150,0,30]];
+    const flats=[[0,0,62],[-245,0,80],[245,0,80],[-60,-265,58],[190,-285,45],[60,265,58],[-190,285,45],[215,215,62],[-150,0,30],[150,0,30],[-318,0,68],[318,0,68]];
     const roads=[[-420,0,420,0],[-330,-262,330,-262],[-330,262,330,262],[-150,-262,-150,262],[0,-262,0,262],[150,-262,150,262],[190,-262,190,-285],[-190,262,-190,285],[150,215,215,215]];
     const segD=(x,z,[ax,az,bx,bz])=>{ const dx=bx-ax, dz=bz-az, k=clamp(((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz),0,1); return Math.hypot(x-ax-dx*k,z-az-dz*k); };
     const hash=(i,j)=>{ const s=Math.sin(i*127.1+j*311.7)*43758.5453; return s-Math.floor(s); };
@@ -155,6 +155,7 @@ Object.assign(World,{
     for(let i=0;i<40;i++){ const p=place(3,0.2); if(!p) continue; const c=pick([[0.3,0.2,0.14],[0.2,0.22,0.24],[0.45,0.1,0.08]]); solid(p[0],0.25,p[2],3.6,0.65,1.8,c,8); g.box(p[0]-0.2,1.15,p[2],1.7,0.55,1.7,c.map(v=>v*0.7),8); gd.box(p[0]-0.2,1.47,p[2],1.8,0.1,1.8,snow,3); for(const a of [-1.2,1.2]) for(const b of [-0.95,0.95]) gd.cyl(p[0]+a,0.3,p[2]+b,0.33,0.22,[0.06,0.06,0.06],0,'z',7); }
     for(let x=-390;x<=390;x+=30){ if(flats.some(f=>Math.hypot(x-f[0],9-f[1])<20)) continue; solid(x,0,9,0.28,6.5,0.28,[0.36,0.26,0.16],5); gd.box(x,6.2,9,0.14,0.12,2,[0.32,0.22,0.14],5); }
     this.snowWrecks(g,gd,(x,z)=>Math.min(...roads.map(q=>segD(x,z,q))));
+    Bases.apply(this,g,gd);
     this.finish(g,gd);
     this.terrainMesh();
   },

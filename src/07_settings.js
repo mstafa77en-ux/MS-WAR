@@ -2,12 +2,13 @@
 /* داخل التطبيق نحفظ نسخة ثانية في أندرويد حتى لا يضيع الحساب والإعدادات بعد التحديث */
 const Store={ get(k){ try{ let v=localStorage.getItem('mswar_'+k); if(v===null&&window.Native) v=Native.load('mswar_'+k)||null; return JSON.parse(v); }catch(_){ return null; } },
   set(k,v){ const s=JSON.stringify(v); try{ localStorage.setItem('mswar_'+k,s); }catch(_){} try{ if(window.Native) Native.save('mswar_'+k,s); }catch(_){} } };
-const DEFAULTS={ master:0.8, music:0.5, sfx:0.9, mute:{}, sensX:1, sensY:1, vibrate:true, quality:'low', models:'low', shock:true, shadows:true, echo:true, vol:{}, ver:3, fps:60, btnScale:1, btnAlpha:0.85, lang:'ar', effects:'full', zoomfx:'on', layout:{} };
+const DEFAULTS={ master:0.8, music:0.5, sfx:0.9, mute:{}, sensX:1, sensY:1, vibrate:true, quality:'low', models:'low', shock:true, shadows:true, echo:true, vol:{}, ver:4, fps:120, res:'auto', btnScale:1, btnAlpha:0.85, lang:'ar', effects:'full', zoomfx:'on', layout:{} };
 const Settings={
   d:null,
   load(){ const old=Store.get('settings')||{}; this.d=Object.assign(JSON.parse(JSON.stringify(DEFAULTS)),old);
     /* الإصدار الأثقل رسومياً يبدأ على المنخفضة حتى للإعدادات المحفوظة سابقاً */
-    if(old.ver!==3){ this.d.quality='low'; this.d.ver=3; } },
+    if(!(old.ver>=3)) this.d.quality='low';
+    if(old.ver!==4){ this.d.fps=120; this.d.res='auto'; this.d.ver=4; } },
   save(){ Store.set('settings',this.d); },
   reset(){ this.d=JSON.parse(JSON.stringify(DEFAULTS)); this.save(); }
 };
@@ -54,6 +55,6 @@ const STR={
   loading:['جارٍ التحميل','Loading'], conquest:['احتلال المناطق','Conquest'], conqT:['خمس مناطق A–E ضد بوتات (بدون إنترنت)','Five zones A–E vs bots (offline)'], target:['نقاط الفوز','Winning score'], csize:['لاعبو كل فريق','Players per team'], map:['الخريطة','Map'], city:['المدينة','City'], desert:['الصحراء','Desert'],
   zone:['المنطقة','Zone'], capturing:['جارٍ الاستحواذ','Capturing'], neutralizing:['إسقاط علم الخصم','Neutralizing'], clearing:['مسح تقدم الخصم','Reverting enemy progress'], contested:['متنازع عليها','Contested'], held:['تحت سيطرتكم','Held by your team'], neutralized:['صارت محايدة','now neutral'],
   crouch:['قرفصاء','Crouch'], prone:['انبطاح','Prone'], padTitle:['اختر مركبة','Choose a vehicle'], padTag:['مربع المركبات','Vehicle pad'], padNone:['خلصت هذا النوع','None of this type left'], padBusy:['المربع مشغول، أبعد المركبة اللي عليه','The pad is occupied'], close:['إغلاق','Close'],
-  shock:['تشوش الشاشة عند الانفجار','Blast screen distortion'], mark:['تحديد','Mark'], tank:['دبابة','Tank'], jet:['طائرة','Jet'], preview:['الأونلاين لا يعمل داخل صفحة المعاينة. استعمل التطبيق أو رابط السيرفر.','Online does not work in this preview. Use the app or the server link.'], sounds:['الأصوات','Sounds'], walkBtns:['أزرار المشي','Walking buttons'], vehBtns:['أزرار المركبة','Vehicle buttons'], tap:['اضغط للدخول','Tap to enter']
+  shock:['تشوش الشاشة عند الانفجار','Blast screen distortion'], mark:['تحديد','Mark'], tank:['دبابة','Tank'], apc:['مدرعة','APC'], baseSafe:['قاعدة العدو محمية','Enemy base is protected'], baseOut:['اطلع من قاعدتك حتى تصيب','Leave your base to deal damage'], res:['الدقة','Resolution'], resSpeed:['سرعة','Speed'], resAuto:['تلقائية','Auto'], resMax:['قصوى','Maximum'], jet:['طائرة','Jet'], preview:['الأونلاين لا يعمل داخل صفحة المعاينة. استعمل التطبيق أو رابط السيرفر.','Online does not work in this preview. Use the app or the server link.'], sounds:['الأصوات','Sounds'], walkBtns:['أزرار المشي','Walking buttons'], vehBtns:['أزرار المركبة','Vehicle buttons'], tap:['اضغط للدخول','Tap to enter']
 };
 const t=k=>(STR[k]||[k,k])[Settings.d.lang==='en'?1:0];

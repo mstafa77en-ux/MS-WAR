@@ -42,6 +42,8 @@ const Player={
     this.vx=approach(this.vx,(-s*ay+c*ax)*sp,rate,dt); this.vz=approach(this.vz,(-c*ay-s*ax)*sp,rate,dt);
     const px=this.x, pz=this.z, ph=World.height(px,pz);
     this.moveAxis('x',this.vx*dt); this.moveAxis('z',this.vz*dt);
+    /* حاجز قاعدة الخصم */
+    if(Bases.blocked(this.team,this.x,this.z,0.4)&&!Bases.blocked(this.team,px,pz,0.4)){ this.x=px; this.z=pz; Bases.warn('baseSafe'); }
     if(World.terr){ let h=World.height(this.x,this.z); const run=Math.hypot(this.x-px,this.z-pz);
       /* منحدر أشد من قدرة اللاعب يوقفه */
       if(h>this.y&&run>1e-4&&(h-ph)/run>1.25){ this.x=px; this.z=pz; h=ph; }

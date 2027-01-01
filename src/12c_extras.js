@@ -23,6 +23,7 @@ const Pad={
   HALF:2.6, pos:{}, meshes:{}, inside:false, open:false, msgT:0,
   /* مكان فارغ قرب قاعدة الفريق، محسوب بنفس الطريقة على كل الأجهزة */
   find(team){
+    if(Bases.on&&(Match.mode==='tdm'||Match.mode==='conquest'||Match.mode==='online')) return Bases.pad(team);
     const list=World.spawns[team], bx=list.reduce((a,s)=>a+s[0],0)/list.length, bz=list.reduce((a,s)=>a+s[1],0)/list.length, m=team==='red'?1:-1, lim=World.HALF-10;
     for(let r=6;r<70;r+=2) for(let k=0;k<24;k++){
       const a=k*Math.PI/12, x=Math.round(bx+Math.cos(a)*r*m), z=Math.round(bz+Math.sin(a)*r);
@@ -39,7 +40,8 @@ const Pad={
     for(const team of ['red','blue']) this.pos[team]=this.find(team);
     World.dynamic=dyn;
   },
-  count(kind,team=Player.team){ return Vehicles.all.filter(v=>v.stored&&!v.off&&v.kind===kind&&v.team===team).length; },
+  is(v,kind){ return kind==='apc'?!!v.apc:v.kind===kind&&!v.apc; },
+  count(kind,team=Player.team){ return Vehicles.all.filter(v=>v.stored&&!v.off&&this.is(v,kind)&&v.team===team).length; },
   /* إظهار مركبة من المخزن على المربع */
   deploy(v){
     const p=this.pos[v.team]; if(!p) return;
@@ -53,7 +55,7 @@ const Pad={
   },
   busy(){ const p=this.pos[Player.team]; return !p||Vehicles.all.some(v=>!v.stored&&!v.dead&&Math.hypot(v.x-p.x,v.z-p.z)<7); },
   choose(kind){
-    const v=Vehicles.all.find(q=>q.stored&&!q.off&&q.kind===kind&&q.team===Player.team);
+    const v=Vehicles.all.find(q=>q.stored&&!q.off&&this.is(q,kind)&&q.team===Player.team);
     if(!v) return this.message('padNone');
     if(this.busy()) return this.message('padBusy');
     Sound.play('reload');
@@ -70,7 +72,7 @@ const Pad={
   message(k){ $('vmsg').textContent=t(k); this.msgT=2.5; },
   show(){ this.open=true; $('vmsg').textContent=''; this.fill(); $('vmenu').hidden=false; },
   close(){ this.open=false; $('vmenu').hidden=true; },
-  fill(){ for(const kind of ['tank','jet']){ const n=this.count(kind), b=$('v_'+kind), s=t(kind)+' ×'+n; if(b.textContent!==s) b.textContent=s; b.disabled=!n; } },
+  fill(){ $('v_apc').hidden=Match.mode==='online'||!Bases.on||Match.mode==='training'; for(const kind of ['tank','jet','apc']){ const n=this.count(kind), b=$('v_'+kind), s=t(kind)+' ×'+n; if(b.textContent!==s) b.textContent=s; b.disabled=!n; } },
   update(dt){
     const p=this.pos[Player.team], on=!!p&&Game.state==='play'&&Player.alive&&!Player.vehicle&&Math.abs(Player.x-p.x)<this.HALF&&Math.abs(Player.z-p.z)<this.HALF&&Player.y<1.5+World.height(p.x,p.z);
     if(on&&!this.inside) this.show(); else if(!on&&this.open) this.close();
