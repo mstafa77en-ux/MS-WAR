@@ -18,7 +18,30 @@ const Game={
   },
   /* الكاميرا: داخل اللعب من عين اللاعب، وفي القائمة تحليق بطيء فوق المدينة */
   camera(){
+    const c=this.baseCamera(); Soldiers.cam=c; return c;
+  },
+  /* انتقال سلس عند دخول المركبة والخروج منها، ولقطة للفائزين بنهاية المباراة */
+  trans:null, wasVeh:false, lastCam:null,
+  blendCamera(c,dt){
+    const v=!!Player.vehicle;
+    if(Match.mode==='demo'||!this.lastCam){ this.trans=null; }
+    else if(v!==this.wasVeh&&Player.alive) this.trans={from:this.lastCam,t:0};
+    this.wasVeh=v; let out=c;
+    if(this.trans){ const k=ease(clamp((this.trans.t+=dt)/0.6,0,1)), f=this.trans.from, ang=(a,b)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*k;
+      if(k>=1) this.trans=null; else out=Object.assign({},c,{x:lerp(f.x,c.x,k),y:lerp(f.y,c.y,k)+Math.sin(k*Math.PI)*0.5,z:lerp(f.z,c.z,k),yaw:ang(f.yaw,c.yaw),pitch:ang(f.pitch,c.pitch),fov:lerp(f.fov,c.fov,k)}); }
+    return this.lastCam=out;
+  },
+  /* لقطة الختام: الكاميرا تدور حول أحد الفائزين */
+  endShot(){
+    if(Match.mode==='demo'||Match.live||!(Match.endT>0)) return null;
+    const s=Match.bots.find(b=>b.alive&&!b.vehicle&&b.y>-10&&(b.team===Match.winner||Match.winner==='draw'));
+    if(!s) return null;
+    const a=s.yaw+Math.PI+Math.sin(this.time*0.7)*0.7, o=[s.x,s.y+1.3,s.z], d=[Math.sin(a),0.12,Math.cos(a)], h=World.ray(o,d,4), r=h?Math.max(1.4,h.t-0.3):4;
+    return {x:s.x+d[0]*r,y:o[1]+d[1]*r+0.2,z:s.z+d[2]*r,yaw:a,pitch:-0.1,roll:0,fov:1.05};
+  },
+  baseCamera(){
     if(this.shot) return this.shot;
+    const end=this.endShot(); if(end) return end;
     if(Match.mode==='demo'){ const a=this.time*0.06; const x=Math.sin(a)*48, z=Math.cos(a)*48; return {x,y:(World.name==='snow'?24:17)+Math.sin(a*2.3)*4,z,yaw:a+0.18,pitch:-0.3,roll:0,fov:1.05}; }
     const c=Player.camera(); if(!Player.vehicle){ /* مع سكوب مركّب: الشاشة تبقى بتكبير خفيف والتكبير الحقيقي داخل العدسة */
       const zm=Optics.zoomOn()&&Optics.of(Weapons.cfg.id)?1.15:Optics.zoom(Weapons.cfg); c.fov=lerp(Player.running?1.34:1.25,1.25/zm,ease(Player.aim)); } return c;
@@ -27,7 +50,7 @@ const Game={
     const aspect=VW/VH, q=this.quality();
     gl.clearColor(0.07,0.1,0.17,1); gl.viewport(0,0,canvas.width,canvas.height); gl.clear(gl.DEPTH_BUFFER_BIT|gl.STENCIL_BUFFER_BIT|gl.COLOR_BUFFER_BIT);
     if(this.state==='loadout'||(this.state==='menu'&&UI.screen==='loadout')) return this.renderPreview(aspect);
-    const cam=this.camera(), sun=World.sun, fog=World.fog;
+    const cam=this.blendCamera(this.camera(),dt||0.016), sun=World.sun, fog=World.fog;
     useQuality(q.q);
     const sm=q.smap&&Settings.d.shadows&&HIGHP?SunMap.get(q.smap,cam.x,cam.z):null;
     gl.viewport(0,0,canvas.width,canvas.height);
@@ -36,7 +59,7 @@ const Game={
     const vfov=aspect>1.2?this.fov*0.96:this.fov*1.15;
     /* مع العدسة: المحيط ليس محل النظر، فتُخفَّف تفاصيله */
     const vp=this.scene(cam,vfov,aspect,Pip.key()?Object.assign({},q,{detail:q.detail*0.6,view:q.view*0.8}):q,sm);
-    const pip=Pip.key(), hands=this.state!=='menu'&&this.state!=='results'&&Match.mode!=='demo'&&Player.alive&&!Player.vehicle&&!this.shot;
+    const pip=Pip.key(), hands=this.state!=='menu'&&this.state!=='results'&&Match.mode!=='demo'&&Player.alive&&!Player.vehicle&&!this.shot&&!this.trans&&!(Match.endT>0&&!Match.live);
     let aimVP=vp; this.lensR=0;
     if(pip){ /* السلاح أولاً، ثم العالم المكبّر داخل العدسة فوقه، ثم إطار المنظار */
       Pip.offset(aspect); if(!Player.vehicle){ gl.clear(gl.DEPTH_BUFFER_BIT); ViewModel.render(aspect); }

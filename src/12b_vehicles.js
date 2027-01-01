@@ -216,7 +216,7 @@ const Vehicles={
   requestBoard(){ const v=this.nearest(); if(!v) return; if(Match.mode==='online') Net.send({t:'board',v:v.id}); else this.board(v); },
   board(v){
     Player.vehicle=v; v.driver=Player; v.empty=false; v.name=Player.name; Player.yaw=v.yaw; Player.pitch=-0.1; this.lookT=0; this.look=[0,0];
-    Input.resetToggles(); Stance.reset(); Pad.close(); Weapons.reloading=false; Weapons.swapping=false; Sound.stopShot('player'); Sound.play('reload');
+    Input.resetToggles(); Stance.reset(); Pad.close(); Weapons.reloading=false; Weapons.swapping=false; Sound.stopShot('player'); Sound.play('vdoor');
     if(v.kind==='jet'){ v.state='takeoff'; v.speed=0; v.pitch=0; v.roll=0; }
     this.hudMode(v.kind);
   },
@@ -241,7 +241,7 @@ const Vehicles={
     const spot=(air?this.groundSpot(v.x,v.z):this.exitSpot(v))||[v.home.x,v.home.z+(v.home.z>0?-6:6)];
     /* الطائرة المتروكة في الجو ترجع وتهبط وحدها */
     if(air&&!v.dead) v.state='return';
-    Player.vehicle=null; v.driver=null; v.v=0; v.empty=true;
+    Player.vehicle=null; v.driver=null; v.v=0; v.empty=true; if(!destroyed) Sound.play('vdoor');
     Object.assign(Player,{x:spot[0],y:World.height(spot[0],spot[1])+0.001,z:spot[1],vx:0,vy:0,vz:0,ground:true,pitch:0,yaw:v.yaw});
     if(destroyed) Player.hp=Math.max(1,Math.min(Player.hp,35));
     Input.resetToggles(); this.hudMode(null);
@@ -502,6 +502,7 @@ const Vehicles={
       const A=t.apc?this.apc[t.team]:P, at=t.apc?M.chain(body,M.t(0,2.0,0.5),M.ry(t.turret+(t.dead?0.5:0))):tur;
       draw(t.apc?this.apcWheels[Math.floor(Math.abs(t.phase)*7)&3]:this.tracks[Math.floor(Math.abs(t.phase)*30)&3],root,1,t.dead?-0.6:0); draw(A.hull,body,1,dark); draw(A.turret,at,1,dark);
       if(d<limit){ draw(A.hullD,body,1,dark); draw(A.turretD,at,1,dark); }
+      if(!t.dead&&d<45&&(t.driver||!t.empty)) Soldiers.crew(M.chain(t.apc?at:tur,M.t(t.apc?0.25:0.5,t.apc?0.42:0.62,t.apc?0.35:0.55)),t.driver?t.driver.name:t.name,t.team);
       if(shadows){ blend(true); draw(this.soft,M.chain(M.t(t.x-0.7,t.y+0.05,t.z-0.6),M.ry(t.yaw),M.s(2.7,1,4.6)),0.62); blend(false); }
     }
     for(const j of this.jets){

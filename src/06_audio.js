@@ -129,6 +129,7 @@ const Sound={
       case 'w_minigun': H(W,4500,0.04,0.38*v); T(W,360,110,0.05,0.2*v,'sawtooth'); T(W,100,55,0.06,0.2*v,'sine'); break;
       case 'cannon': H('weapon',500,0.9,0.9*v); T('weapon',65,25,0.7,0.6*v,'sine'); H('weapon',4000,0.08,0.5*v); break;
       case 'pulse': T('weapon',1500,260,0.1,0.2*v,'sawtooth'); T('weapon',2400,700,0.07,0.1*v,'square'); H('weapon',3500,0.04,0.2*v,0,'highpass'); break;
+      case 'vdoor': H('move',1600,0.09,0.3*v,0,'bandpass'); T('move',210,90,0.14,0.22*v,'triangle'); T('move',720,480,0.07,0.08*v,'square',0.22); H('move',900,0.12,0.22*v,0.24); T('move',60,140,0.5,0.1*v,'sawtooth',0.3); break;
       case 'vmg': H('weapon',2000,0.09,0.4*v); T('weapon',140,50,0.08,0.25*v,'square'); break;
       case 'rocket': H('weapon',1600,1.1,0.55*v,0,'bandpass'); H('weapon',5000,0.12,0.3*v); break;
       case 'clang': T('hit',900,640,0.14,0.14*v,'triangle'); H('hit',5000,0.04,0.25*v); break;

@@ -2,7 +2,7 @@
 class Remote{
   constructor(id,name,team){ Object.assign(this,{id,name,team,x:0,y:-50,z:0,yaw:0,pitch:0,alive:true,hp:100,kills:0,deaths:0,score:0,walk:0,runW:0,air:0,kick:0,flash:0,die:0,phase:0,wid:'ak',vehicle:null,net:null,protect:0,half:0.34,height:1.75,isRemote:true,isPlayer:true}); }
   update(dt){
-    this.kick=approach(this.kick,0,14,dt); this.flash=Math.max(0,this.flash-dt*6);
+    this.kick=approach(this.kick,0,14,dt); this.flash=Math.max(0,this.flash-dt*6); this.hurtT=(this.hurtT??9)+dt;
     if(!this.alive) this.die+=dt*2.2; else this.die=0;
     const n=this.net; if(!n) return;
     const ox=this.x, oz=this.z, k=Math.min(1,dt*12);
@@ -119,7 +119,7 @@ const Net={
       case 'healed': Player.hp=m.hp; Player.bandages=m.n; Sound.play('bandage'); break;
       case 'end': { if(Match.mode!=='online') return; Match.score=m.score; for(const p of m.players){ const a=this.actor(p.id); if(a){ a.kills=p.k; a.deaths=p.d; a.score=p.k*100+p.vk*250; } }
         Match.live=false; const r=m.score.red,b=m.score.blue; Match.winner=r===b?'draw':r>b?'red':'blue'; const won=Match.winner===Player.team; if(won) Profile.d.wins++; const gain=won?300:100; Profile.addXP(gain);
-        Input.resetToggles(); Sound.matchAudio(true); Sound.stopAllShots(); Sound.play(won||Match.winner==='draw'?'win':'lose'); UI.results(gain); this.room.started=false; break; }
+        Match.endT=4; Input.resetToggles(); Sound.matchAudio(true); Sound.stopAllShots(); Sound.play(won||Match.winner==='draw'?'win':'lose'); UI.results(gain); this.room.started=false; break; }
     }
   },
   weaponDef(id){ return WEAPONS[id]||(id==='vmg'?Vehicles.MG:id==='vrocket'?Vehicles.ROCKET:null); },
